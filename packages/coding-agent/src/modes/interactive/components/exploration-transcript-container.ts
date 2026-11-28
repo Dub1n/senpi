@@ -213,7 +213,8 @@ export class ExplorationTranscriptContainer extends Container {
 			return;
 		const icons = this.densityColors.icons;
 		this.densityColors = icons ? { ...colors, icons } : colors;
-		if (this.density !== "default") this.display.invalidateCache();
+		this.projection = undefined;
+		this.display.invalidateCache();
 	}
 
 	setToolCardIcons(icons: ToolCardIconOverrides): void {
@@ -317,7 +318,7 @@ export class ExplorationTranscriptContainer extends Container {
 			if (patchRun.length === 0) return;
 			if (this.densityNesting.patches) {
 				const files = patchRun.flatMap((run) => run.files);
-				if (files.length >= 3) appendPatchGroup(patchRun[0].owner, files);
+				if (patchRun.length > 1 || files.length >= 3) appendPatchGroup(patchRun[0].owner, files);
 				else for (const file of files) appendRow(file);
 			} else {
 				for (const { owner, files } of patchRun) {
@@ -606,7 +607,9 @@ export class ExplorationTranscriptContainer extends Container {
 		const cached = this.densityRows.get(card);
 		if (cached !== undefined) return cached;
 		const row = new ToolDensityRow(card, this.requestRender, () => this.densityColors, {
-			...(!("densityGroup" in card) && !(card instanceof PatchDensityCard)
+			...(!("densityGroup" in card) &&
+			!(card instanceof PatchDensityCard) &&
+			!(card instanceof AssistantDensityCard && card.ownsDensityFold)
 				? { fold: this.densityFoldOf(card) }
 				: {}),
 			onToolOpen: this.options.onDenseToolOpen,
@@ -666,7 +669,10 @@ export class ExplorationTranscriptContainer extends Container {
 					continue;
 				}
 			}
-			if (child instanceof AssistantMessageComponent) child.setSuppressCompletedThinkingLabel(false);
+			if (child instanceof AssistantMessageComponent) {
+				child.setSuppressCompletedThinkingLabel(false);
+				child.setHandoffColors(this.densityColors);
+			}
 			const call = child instanceof ToolExecutionComponent ? this.explorationCallOf(child) : undefined;
 			if (child instanceof ToolExecutionComponent && call) {
 				if (!group) {

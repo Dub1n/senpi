@@ -11,6 +11,7 @@ import { interactiveErrorText } from "../required-compaction-wording.ts";
 import { theme } from "../theme/theme.ts";
 import { type HandoffSegment, splitHandoffBlocks } from "./handoff-fold.ts";
 import { type AssistantDensityCardDescriptor, describeProviderNative } from "./assistant-density-card.ts";
+import { type DensityCardDisplay, densityCardHeading, densityCardStyle } from "./density-card-style.ts";
 
 type AssistantRenderDescriptorKind =
 	| "spacer"
@@ -43,6 +44,7 @@ type AssistantRenderDescriptorOptions = {
 	readonly thinkingVisibilityOverrides?: ReadonlyMap<number, boolean>;
 	/** Per-block click overrides of `expanded` for handoff folds, keyed by handoff block index. */
 	readonly handoffOpenOverrides?: ReadonlyMap<number, boolean>;
+	readonly handoffColors?: DensityCardDisplay;
 	readonly hasToolCalls: boolean;
 	/** Shows the turn-ending error or abort notice even though the row holds tool calls (a replayed turn). */
 	readonly ownsTurnNotice?: boolean;
@@ -64,29 +66,27 @@ function pushHandoffDescriptors(
 	segment: HandoffSegment,
 	handoffBlock: number,
 	open: boolean,
+	colors?: DensityCardDisplay,
 ): void {
-	const summary = theme.fg(
-		"dim",
-		[
-			"\u25B8 Handoff",
-			...[
-				segment.now === undefined ? undefined : `Now: ${segment.now}`,
-				segment.next === undefined ? undefined : `Next: ${segment.next}`,
-			].filter((part): part is string => part !== undefined),
-		].join(" \u00B7 "),
-	);
-	const expandedTitle = theme.fg("dim", "\u25BE Handoff");
+	const details = [];
+	if (segment.now !== undefined) details.push(`now: ${segment.now.replace(/[.]+$/u, "")}`);
+	if (segment.next !== undefined) details.push(`next: ${segment.next.replace(/[.]+$/u, "")}`);
+	const heading = { details };
+	const glyph = "\u2197";
+	const style = densityCardStyle(colors ?? { colorNames: true, colorIcons: true, colorFrames: true }, "handoff");
+	const summary = style.iconPrefix(glyph) + densityCardHeading("handoff", heading, style);
 	const densityCard: AssistantDensityCardDescriptor = {
 		kind: "handoff",
 		id: `handoff:${handoffBlock}`,
 		block: handoffBlock,
 		summary,
-		expandedTitle,
+		heading,
+		glyph,
 		body: segment.block,
 	};
 	if (open) {
 		descriptors.push(
-			{ kind: "handoff-line", text: expandedTitle, handoffBlock, densityCard },
+			{ kind: "handoff-line", text: summary, handoffBlock, densityCard },
 			{ kind: "handoff-body", text: theme.fg("dim", segment.block), handoffBlock },
 		);
 		return;
@@ -138,7 +138,7 @@ export function createAssistantRenderDescriptors(
 					}
 					const handoffBlock = handoffBlockIndex++;
 					const open = options.handoffOpenOverrides?.get(handoffBlock) ?? options.expanded;
-					pushHandoffDescriptors(descriptors, segment, handoffBlock, open);
+					pushHandoffDescriptors(descriptors, segment, handoffBlock, open, options.handoffColors);
 				});
 				break;
 			}

@@ -33,6 +33,7 @@ export type DensityCardKind =
 	| "outgoing-message"
 	| "task"
 	| "task-peek"
+	| "handoff"
 	| "tool"
 	| "search"
 	| "find"

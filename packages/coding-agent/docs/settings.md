@@ -164,7 +164,7 @@ When this value is anything other than `"auto"`, it overrides any model-level `p
 | `toolDisplayColorFrames` | boolean | `false` | **Color tool frames** in `/settings`. Color the left gutter by item type in Compact and Grouped; otherwise it uses the muted border color. Does not affect Default. |
 | `toolDisplayColorNames` | boolean | `false` | **Color tool names** in `/settings`. Color the bold item name by type in Compact and Grouped. Title separators and ordinary details stay dim; eval summaries, agent identities and models, and newly added todo items retain their normal contrast. Does not affect Default. |
 | `toolDisplayColorIcons` | boolean | `false` | **Color tool icons** in `/settings`. Make the title icon use the item type's name color in Compact and Grouped, even if name coloring is off. With the switch off the icon is neutral. Does not affect Default. |
-| `toolDisplayColorOverrides` | object | `{}` | Override the accent for individual card types in Compact and Grouped. The name, frame, and icon switches still control where the accent appears. |
+| `toolDisplayColorOverrides` | object | `{}` | Override the accent for individual card types in Compact and Grouped, and for the Handoff heading in Default. The name, frame, and icon switches still control where the accent appears. |
 | `toolCardIconOverrides` | object | `{}` | Set icon characters for card types and variants. Explicit overrides apply in all three display densities. |
 | `autocompleteMaxVisible` | number | `5` | Max visible items in autocomplete dropdown (3-20) |
 | `showHardwareCursor` | boolean | `false` | Show the terminal cursor while TUI positions it for IME support |

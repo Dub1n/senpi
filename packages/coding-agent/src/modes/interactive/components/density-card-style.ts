@@ -108,6 +108,7 @@ const cardRegistry = {
 	},
 	task: { name: "task", accent: agentAccent, frame: "accent", body: "text", section: "muted" },
 	"task-peek": { name: "peek", accent: agentAccent, frame: "accent", body: "text", section: "muted" },
+	handoff: { name: "handoff", accent: agentAccent, frame: "accent", body: "muted", section: "muted" },
 	tool: { name: "tool", accent: "syntaxVariable", frame: "accent", body: "text", section: "muted" },
 	search: { name: "search", accent: "mdLink", frame: "accent", body: "text", section: "muted" },
 	find: { name: "find", accent: "mdLink", frame: "accent", body: "text", section: "muted" },
@@ -136,7 +137,7 @@ export const densityCardColorNames: readonly string[] = [
 	...new Set((Object.keys(cardRegistry) as DensityCardKind[]).map(cardColorName)),
 ].sort(byVisibleName);
 export const densityCardFoldNames: readonly string[] = (Object.keys(cardRegistry) as DensityCardKind[])
-	.filter((kind) => kind !== "system")
+	.filter((kind) => kind !== "system" && kind !== "handoff")
 	.map(densityCardFoldName)
 	.sort(byVisibleName);
 

@@ -1,3 +1,21 @@
+## 2026-11-28 - Recognize Handoff cards in dense transcripts
+
+### What changed
+
+- `packages/tui/src/density-card.ts` adds a semantic kind for Handoff.
+
+### Why
+
+- Handoff headings and frames use their own configurable accent without coloring the summary.
+
+### Why an extension could not handle it
+
+- The shared card contract identifies the palette to the transcript renderer.
+
+### Expected merge conflict zones
+
+- The semantic card kind union.
+
 ## 2026-11-25 - Recognize question cards in dense transcripts
 
 ### What changed

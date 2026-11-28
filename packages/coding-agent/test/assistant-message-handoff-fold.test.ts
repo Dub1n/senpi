@@ -91,10 +91,10 @@ describe("splitHandoffBlocks", () => {
 });
 
 describe("AssistantMessageComponent folds the handoff block (senpi#3323)", () => {
-	test("collapsed: one muted line with Now and Next, then the For you answer; no slot labels", () => {
+	test("collapsed: one summary line, then the For you answer; no body slot labels", () => {
 		const lines = plain(new AssistantMessageComponent(message(BLOCK)), 60);
-		const fold = lines.find((line) => line.includes("\u25B8 Handoff"));
-		expect(fold).toContain("Now: Post milestones");
+		const fold = lines.find((line) => line.includes("\u2197 handoff"));
+		expect(fold).toContain("handoff • now: Post milestones and report · next:");
 		expect(visibleWidth(fold ?? "")).toBeLessThanOrEqual(60);
 		const rendered = lines.join("\n");
 		expect(rendered).toContain("the redirect now reads the saved path");
@@ -104,16 +104,19 @@ describe("AssistantMessageComponent folds the handoff block (senpi#3323)", () =>
 
 	test("expand-all (Ctrl+O) shows the block as written", () => {
 		const component = new AssistantMessageComponent(message(BLOCK));
+		const heading = "\u2197 handoff • now: Post milestones and report · next: Open the PR";
+		expect(plain(component, 100).map((line) => line.trim())).toContain(heading);
 		component.setExpanded(true);
-		const rendered = plain(component).join("\n");
-		expect(rendered).toContain("\u25BE Handoff");
+		const lines = plain(component, 100);
+		expect(lines.map((line) => line.trim())).toContain(heading);
+		const rendered = lines.join("\n");
 		expect(rendered.replace(/\s+/g, " ")).toContain("Ask: fix the login redirect - wanted:");
 	});
 
 	test("a click on the fold line opens that block, and a second click closes it", () => {
 		const component = new AssistantMessageComponent(message(BLOCK));
 		const click = () => {
-			const row = plain(component).findIndex((line) => line.includes("Handoff"));
+			const row = plain(component).findIndex((line) => line.includes("\u2197 handoff"));
 			const child = (component as unknown as { contentContainer: { children: unknown[] } }).contentContainer
 				.children[row] as { handleMouse?: (event: unknown) => unknown };
 			return child.handleMouse?.({ type: "click", button: "left", x: 1, y: 0 });
@@ -126,7 +129,7 @@ describe("AssistantMessageComponent folds the handoff block (senpi#3323)", () =>
 
 	test("the GPT block folds with its outcome shown as the answer", () => {
 		const rendered = plain(new AssistantMessageComponent(message(GPT_BLOCK))).join("\n");
-		expect(rendered).toContain("\u25B8 Handoff");
+		expect(rendered).toContain("\u2197 handoff");
 		expect(rendered).toContain("Redirect fixed and the login works for every user.");
 		expect(rendered).not.toContain("You need:");
 	});
@@ -135,13 +138,13 @@ describe("AssistantMessageComponent folds the handoff block (senpi#3323)", () =>
 		const lines = plain(
 			new AssistantMessageComponent(message("Ask: check - wanted: a check. For you: Now: none. Next: none.")),
 		);
-		expect(lines.filter((line) => line.trim() !== "")).toEqual([expect.stringContaining("\u25B8 Handoff")]);
+		expect(lines.filter((line) => line.trim() !== "")).toEqual([expect.stringContaining("\u2197 handoff")]);
 	});
 
 	test("an answer with no block renders unchanged", () => {
 		const text = "The function parses the header and returns its length.";
 		const rendered = plain(new AssistantMessageComponent(message(text))).join("\n");
 		expect(rendered).toContain(text);
-		expect(rendered).not.toContain("Handoff");
+		expect(rendered).not.toContain("\u2197 handoff");
 	});
 });

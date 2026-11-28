@@ -106,12 +106,12 @@ describe.each(["compact", "grouped"] as const)("%s patch fold controls", (densit
 			const added = patch("new", add("/p/new.txt", "+1 show-new-file"));
 			invoke(surface.mode, "renderSessionItems", added);
 			const renamed = surface.text(width);
-			expect(renamed).toMatch(/╭─.*edited/u);
+			expect(renamed).toMatch(/╭─.*patched/u);
 			expect(renamed).toContain("show-new-file");
 			expect(renamed).not.toContain("middle-before");
 
 			// Splitting and recombining the run must not recreate its member choices.
-			clickHeading(/╭─.*edited/u);
+			clickHeading(/╭─.*patched/u);
 			clickHeading(/╶─.*patched/u);
 			chat.setDenseCardPreferences(
 				{ edited: "folded", added: "unfolded", patched: "folded" },
@@ -153,7 +153,7 @@ describe.each(["compact", "grouped"] as const)("%s patch fold controls", (densit
 				expect(click(surface, { row, width })?.handled).toBe(true);
 			};
 			clickTitle(/├─.*appended\.txt/u);
-			expect(surface.text(width)).toContain("╰─ edited • appended.txt");
+			expect(surface.text(width)).toContain("╰─ ✓ edited • appended.txt");
 			expect(surface.text(width)).not.toMatch(/^ ╰─\s*$/mu);
 
 			clickTitle(/╰─.*appended\.txt/u);
@@ -216,11 +216,11 @@ describe.each(["compact", "grouped"] as const)("%s patch fold controls", (densit
 			await surface.event({ type: "tool_execution_end", toolCallId, toolName, result: joined[1], isError: false });
 
 			const opened = surface.text(width);
-			expect(opened).toMatch(/^ ╭─.*edited/mu);
+			expect(opened).toMatch(/^ ╭─.*patched/mu);
 			expect(opened.match(/joining-(before|after|added)/gu)).toHaveLength(3);
 			expect(opened).toContain("middle-before");
 			expect(opened).not.toMatch(/│ -1 before/u);
-			clickLabel(/╭─.*edited/u, 1);
+			clickLabel(/╭─.*patched/u, 1);
 			expect(surface.text(width)).toMatch(/^\s*╶─.*patched/mu);
 
 			const untouched = patch("untouched", appended);
@@ -313,18 +313,18 @@ describe.each(["compact", "grouped"] as const)("%s patch fold controls", (densit
 			expect(output.some((line) => line.includes("╭─ ✓ edited • /p/repeated.txt:(+1 -1)"))).toBe(true);
 			expect(output.some((line) => line.includes("╭─ ✓ edited • repeated.txt middle.txt repeated.txt"))).toBe(false);
 			const foldedRepeatedHeadings = output.flatMap((line, index) =>
-				line.includes("╰─ edited • repeated.txt") ? [index] : [],
+				line.includes("╰─ ✓ edited • repeated.txt") ? [index] : [],
 			);
 			expect(foldedRepeatedHeadings).toHaveLength(1);
 			expect(click(surface, { row: foldedRepeatedHeadings[0], width })?.handled).toBe(true);
 
 			output = surface.chat.render(width).map(stripTerminalSequences);
 			expect(output.some((line) => line.includes("╭─ ✓ edited •"))).toBe(true);
-			expect(output.some((line) => line.includes("├─ edited • /p/repeated.txt"))).toBe(true);
+			expect(output.some((line) => line.includes("├─ ✓ edited • /p/repeated.txt"))).toBe(true);
 			expect(output.filter((line) => line.includes(" │ -1 before"))).toHaveLength(2);
 			expect(output.some((line) => line.includes("middle-before"))).toBe(false);
-			expect(output.some((line) => line.includes("├─ edited • middle.txt"))).toBe(true);
-			expect(output.some((line) => line.includes("├─ edited • /p/middle.txt"))).toBe(false);
+			expect(output.some((line) => line.includes("├─ ✓ edited • middle.txt"))).toBe(true);
+			expect(output.some((line) => line.includes("├─ ✓ edited • /p/middle.txt"))).toBe(false);
 
 			const openTitle = output.findIndex((line) => line.includes("╭─ ✓ edited •"));
 			expect(click(surface, { row: openTitle, width, x: 1 })?.handled).toBe(true);

@@ -1,5 +1,6 @@
 import type { AssistantMessage, ProviderNativeContent } from "@earendil-works/pi-ai";
 import {
+	type DensityCardHeading,
 	type DensityCardStructuredView,
 	type DensityCardSpan,
 	type DensityCardText,
@@ -34,7 +35,8 @@ export type AssistantDensityCardDescriptor =
 			readonly id: string;
 			readonly block: number;
 			readonly summary: string;
-			readonly expandedTitle: string;
+			readonly heading: DensityCardHeading;
+			readonly glyph: string;
 			readonly body: string;
 	  };
 
@@ -70,7 +72,6 @@ export class AssistantDensityCard implements DensityCardSource {
 	private isExpanded: boolean;
 	private summary: string;
 	private expandedSummary: string;
-	private expandedTitle: string;
 	private handoffBody: string;
 	private nativeContent: ProviderNativeContent | undefined;
 	private status: string | undefined;
@@ -91,7 +92,6 @@ export class AssistantDensityCard implements DensityCardSource {
 		this.isExpanded = expanded;
 		this.summary = descriptor.summary;
 		this.expandedSummary = descriptor.kind === "provider-native" ? descriptor.expandedSummary : descriptor.summary;
-		this.expandedTitle = descriptor.kind === "handoff" ? descriptor.expandedTitle : this.expandedSummary;
 		this.handoffBody = descriptor.kind === "handoff" ? descriptor.body : "";
 		this.nativeContent = descriptor.kind === "provider-native" ? descriptor.content : undefined;
 		this.status = descriptor.kind === "provider-native" ? providerStatus(descriptor.content) : undefined;
@@ -109,7 +109,7 @@ export class AssistantDensityCard implements DensityCardSource {
 			return [...this.expandedSummaryText.render(width), ...this.nativeBody.render(width)];
 		}
 		const title = `${" ".repeat(this.outputPad)}${truncateToWidth(
-			this.expandedTitle,
+			this.summary,
 			Math.max(1, width - this.outputPad),
 		)}`;
 		return [title, ...(this.handoffText?.render(width) ?? [])];
@@ -126,7 +126,17 @@ export class AssistantDensityCard implements DensityCardSource {
 		{ grouped, expanded = false }: { readonly grouped: boolean; readonly expanded?: boolean },
 	): DensityCardView | undefined {
 		const descriptor = this.descriptor;
-		if (descriptor.kind !== "provider-native" || descriptor.content.subtype !== "web_search_call") return undefined;
+		if (descriptor.kind === "handoff") {
+			return {
+				format: "structured",
+				kind: "handoff",
+				heading: descriptor.heading,
+				statusGlyph: descriptor.glyph,
+				body: [{ type: "rich", render: (width) => wrapTextWithAnsi(theme.fg("dim", descriptor.body), width) }],
+				sections: [],
+			};
+		}
+		if (descriptor.content.subtype !== "web_search_call") return undefined;
 
 		const search = getProviderNativeWebSearchDetails(descriptor.content.raw);
 		if (!search) return undefined;
@@ -189,6 +199,11 @@ export class AssistantDensityCard implements DensityCardSource {
 		return this.isExpanded;
 	}
 
+	// The assistant owns this fold because it also shows or hides the separate answer.
+	get ownsDensityFold(): boolean {
+		return this.descriptor.kind === "handoff";
+	}
+
 	getBackgroundPainter(): ((text: string) => string) | undefined {
 		return undefined;
 	}
@@ -218,7 +233,6 @@ export class AssistantDensityCard implements DensityCardSource {
 		this.descriptor = descriptor;
 		this.summary = descriptor.summary;
 		this.expandedSummary = descriptor.kind === "provider-native" ? descriptor.expandedSummary : descriptor.summary;
-		this.expandedTitle = descriptor.kind === "handoff" ? descriptor.expandedTitle : this.expandedSummary;
 		this.handoffBody = descriptor.kind === "handoff" ? descriptor.body : "";
 		this.nativeContent = descriptor.kind === "provider-native" ? descriptor.content : undefined;
 		this.status = descriptor.kind === "provider-native" ? providerStatus(descriptor.content) : undefined;

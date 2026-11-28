@@ -1,3 +1,42 @@
+## 2026-11-28 - Nest adjacent patch calls
+
+### What changed
+
+- `packages/coding-agent/src/modes/interactive/components/exploration-transcript-container.ts` nests two or more adjacent successful patch calls when patch nesting is enabled, without changing the single-call threshold.
+- `packages/coding-agent/src/modes/interactive/components/apply-patch-density.ts` gives mixed nests a `patched` summary in both fold states and keeps each file's icon and independent fold.
+
+### Why
+
+- Two adjacent singleton patches did not nest, and expanded mixed nests used the first file's operation as the group title and dropped later glyphs.
+
+### Why an extension could not handle it
+
+- The host transcript owns grouping and per-file fold hit targets.
+
+### Expected merge conflict zones
+
+- Patch run flushing and expanded group projection.
+
+## 2026-11-28 - Keep Handoff headings stable across folds
+
+### What changed
+
+- `packages/coding-agent/src/modes/interactive/components/assistant-render-descriptors.ts` builds a single lowercase-labeled Handoff heading and removes final periods from its summaries without changing the source block.
+- `packages/coding-agent/src/modes/interactive/components/assistant-message.ts` and `packages/coding-agent/src/modes/interactive/components/assistant-density-card.ts` project Handoff into the shared Compact and Grouped frames; `packages/coding-agent/src/modes/interactive/components/density-card-style.ts` supplies the configurable Handoff accent.
+- `packages/coding-agent/src/modes/interactive/components/exploration-transcript-container.ts` forwards the configured heading accent to Default and lets the assistant own the Handoff fold so the separate answer reappears when the frame closes.
+
+### Why
+
+- The icon, name, and summary should stay recognizable when the fold opens, and the accent should not bleed into the summary.
+
+### Why an extension could not handle it
+
+- The interactive assistant renderer owns Handoff extraction, headings, and fold state.
+
+### Expected merge conflict zones
+
+- Assistant render descriptors and dense assistant detail projection.
+
 ## 2026-11-27 - Customize tool card glyphs
 
 ### What changed

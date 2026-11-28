@@ -17,6 +17,7 @@ import { AssistantDensityCard } from "./assistant-density-card.ts";
 import type { AssistantDensityCardDescriptor } from "./assistant-density-card.ts";
 import { createMarkdownTransform } from "./markdown-transform.ts";
 import { createBoundedRenderSignature } from "./render-signature.ts";
+import type { DensityCardDisplay } from "./density-card-style.ts";
 import {
 	type ProviderNativeWebSearchDetails,
 	getProviderNativeWebSearchDetails,
@@ -89,6 +90,7 @@ export class AssistantMessageComponent extends Container {
 	private isStreaming = false;
 	private thinkingVisibilityOverrides = new Map<number, boolean>();
 	private handoffOpenOverrides = new Map<number, boolean>();
+	private handoffColors?: DensityCardDisplay;
 	/** Moves whenever the cached render is dropped; output is a function of the state `updateContent` records. */
 	private revision = nextRenderRevision();
 
@@ -129,6 +131,12 @@ export class AssistantMessageComponent extends Container {
 		this.hideThinkingBlock = hide;
 		this.thinkingVisibilityOverrides.clear();
 		this.refreshContent();
+	}
+
+	setHandoffColors(colors: DensityCardDisplay): void {
+		if (this.handoffColors === colors) return;
+		this.handoffColors = colors;
+		if (this.renderDescriptors.some((descriptor) => descriptor.kind === "handoff-line")) this.refreshContent();
 	}
 
 	setSuppressCompletedThinkingLabel(suppress: boolean): void {
@@ -189,9 +197,7 @@ export class AssistantMessageComponent extends Container {
 	getDensityChildren(grouped: boolean): readonly Component[] {
 		const cached = this.densityProjection;
 		if (cached?.revision === this.revision && cached.grouped === grouped) return cached.children;
-		const hasDensityCard = this.renderDescriptors.some(
-			(descriptor) => descriptor.densityCard && (grouped || descriptor.densityCard.kind !== "handoff"),
-		);
+		const hasDensityCard = this.renderDescriptors.some((descriptor) => descriptor.densityCard);
 		if (!hasDensityCard) {
 			this.densityCards.clear();
 			this.densityCardExpandedOverrides.clear();
@@ -223,10 +229,6 @@ export class AssistantMessageComponent extends Container {
 			if (!descriptor || !child) continue;
 			const cardDescriptor = descriptor.densityCard;
 			if (cardDescriptor) {
-				if (cardDescriptor.kind === "handoff" && !grouped) {
-					projected.push(child);
-					continue;
-				}
 				if (emptySearchIds.has(cardDescriptor.id)) continue;
 				activeCards.add(cardDescriptor.id);
 				const expanded =
@@ -249,7 +251,7 @@ export class AssistantMessageComponent extends Container {
 				projected.push(card);
 				continue;
 			}
-			if (descriptor.kind === "provider-native-body" || (grouped && descriptor.kind === "handoff-body")) {
+			if (descriptor.kind === "provider-native-body" || descriptor.kind === "handoff-body") {
 				continue;
 			}
 			if (
@@ -325,6 +327,7 @@ export class AssistantMessageComponent extends Container {
 			suppressCompletedThinkingLabel: this.suppressCompletedThinkingLabel,
 			thinkingVisibilityOverrides: this.thinkingVisibilityOverrides,
 			handoffOpenOverrides: this.handoffOpenOverrides,
+			handoffColors: this.handoffColors,
 			hasToolCalls: this.hasToolCalls,
 			ownsTurnNotice: this.ownsTurnNotice,
 		});

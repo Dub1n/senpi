@@ -7,6 +7,7 @@ import type {
 	ApplyPatchPreviewFile,
 	ApplyPatchResult,
 } from "../../src/core/extensions/builtin/gpt-apply-patch/types.ts";
+import { toolCardNestingDefaults } from "../../src/core/settings-manager.ts";
 import { ExplorationTranscriptContainer } from "../../src/modes/interactive/components/exploration-transcript-container.ts";
 import { ToolExecutionComponent } from "../../src/modes/interactive/components/tool-execution.ts";
 import { explorationSurface, invoke } from "./exploration-surface-harness.ts";
@@ -113,6 +114,8 @@ async function rowsForCalls(
 	expanded: boolean,
 	calls: { files: ApplyPatchPreviewFile[]; failed?: boolean; id?: string }[],
 	width = 48,
+	icons?: Parameters<ExplorationTranscriptContainer["setToolCardIcons"]>[0],
+	nesting: Parameters<ExplorationTranscriptContainer["setDenseCardPreferences"]>[1] = toolCardNestingDefaults,
 ) {
 	const surface = await explorationSurface(true, [(pi) => pi.registerTool(createApplyPatchTool())]);
 	try {
@@ -124,6 +127,8 @@ async function rowsForCalls(
 			calls.flatMap(({ files, failed, id }, index) => replay(files, failed, id ?? `patch-${index + 1}`)),
 		);
 		surface.chat.setToolDisplayDensity(density);
+		surface.chat.setDenseCardPreferences({}, nesting);
+		if (icons) surface.chat.setToolCardIcons(icons);
 		invoke(surface.mode, "setToolsExpanded", expanded);
 		return surface.chat.render(width).map(stripTerminalSequences);
 	} finally {
@@ -176,9 +181,10 @@ describe.each(["compact", "grouped"] as const)("%s apply patch density", (densit
 		expect(folded.filter((line) => line.includes("patched • old.txt gone.txt new.txt"))).toHaveLength(1);
 		const expanded = await rows(density, true, [plainEdit, second, third]);
 		expect(expanded.filter((line) => line.includes("╭─"))).toHaveLength(1);
-		expect(expanded).toContain(" ╭─ ✓ edited • /p/old.txt:(+1 -1)".padEnd(48));
-		expect(expanded).toContain(" ├─ deleted • /p/gone.txt:(+0 -1)".padEnd(48));
-		expect(expanded).toContain(" ├─ added • /p/new.txt:(+1 -0)".padEnd(48));
+		expect(expanded).toContain(" ╭─ ✓ patched • old.txt gone.txt new.txt".padEnd(48));
+		expect(expanded).toContain(" ├─ ✓ edited • /p/old.txt:(+1 -1)".padEnd(48));
+		expect(expanded).toContain(" ├─ ✓ deleted • /p/gone.txt:(+0 -1)".padEnd(48));
+		expect(expanded).toContain(" ├─ ✓ added • /p/new.txt:(+1 -0)".padEnd(48));
 		expect(expanded).toContain(" │ -1 before".padEnd(48));
 		expect(expanded).toContain(" │ -1 removed".padEnd(48));
 		expect(expanded).toContain(" │ +1 created".padEnd(48));
@@ -225,7 +231,7 @@ describe.each(["compact", "grouped"] as const)("%s apply patch density", (densit
 		const expanded = await rows(density, true, files, false, width);
 		expect(expanded.filter((line) => line.includes("╭─"))).toHaveLength(1);
 		for (const [index, subtitle] of subtitles.entries()) {
-			expect(expanded).toContain(`${index === 0 ? " ╭─ ✓ " : " ├─ "}${subtitle}`.padEnd(width));
+			expect(expanded).toContain(`${index === 0 ? " ╭─ ✓ " : " ├─ ✓ "}${subtitle}`.padEnd(width));
 		}
 	});
 
@@ -340,13 +346,14 @@ describe.each(["compact", "grouped"] as const)("%s apply patch density", (densit
 		);
 	});
 
-	it("keeps consecutive patch calls in separate cards", async () => {
+	it("keeps consecutive patch calls separate when nesting is disabled", async () => {
 		const surface = await explorationSurface(true, [(pi) => pi.registerTool(createApplyPatchTool())]);
 		try {
 			if (!(surface.chat instanceof ExplorationTranscriptContainer))
 				throw new TypeError("Expected exploration transcript");
 			invoke(surface.mode, "renderSessionItems", [...replay([file]), ...replay([second], false, "patch-2")]);
 			surface.chat.setToolDisplayDensity(density);
+			surface.chat.setDenseCardPreferences({}, { ...toolCardNestingDefaults, patches: false });
 			invoke(surface.mode, "setToolsExpanded", false);
 			const first = " ╶─ ✓ edited • old.txt → new.txt · (+1 -1)";
 			const next = " ╶─ ✓ deleted • gone.txt · (+0 -1)";
@@ -359,22 +366,31 @@ describe.each(["compact", "grouped"] as const)("%s apply patch density", (densit
 	});
 
 	it("groups three consecutive successful singleton calls", async () => {
-		const folded = await rowsForCalls(density, false, [
-			{ files: [plainEdit] },
-			{ files: [second] },
-			{ files: [third] },
-		]);
+		const icons = { patched: "P", edited: "E", deleted: "D", added: "A" };
+		const calls = [{ files: [plainEdit] }, { files: [second] }, { files: [third] }];
+		const folded = await rowsForCalls(density, false, calls, 48, icons);
 		expect(folded.filter((line) => line.includes("patched • old.txt gone.txt new.txt"))).toHaveLength(1);
-		const expanded = await rowsForCalls(density, true, [
-			{ files: [plainEdit] },
-			{ files: [second] },
-			{ files: [third] },
-		]);
+		expect(folded.some((line) => line.includes("P patched • old.txt gone.txt new.txt"))).toBe(true);
+		const expanded = await rowsForCalls(density, true, calls, 48, icons);
 		expect(expanded.filter((line) => line.includes("╭─"))).toHaveLength(1);
-		expect(expanded).toContain(" ╭─ ✓ edited • /p/old.txt:(+1 -1)".padEnd(48));
-		expect(expanded).toContain(" ├─ deleted • /p/gone.txt:(+0 -1)".padEnd(48));
-		expect(expanded).toContain(" ├─ added • /p/new.txt:(+1 -0)".padEnd(48));
+		expect(expanded).toContain(" ╭─ P patched • old.txt gone.txt new.txt".padEnd(48));
+		expect(expanded).toContain(" ├─ E edited • /p/old.txt:(+1 -1)".padEnd(48));
+		expect(expanded).toContain(" ├─ D deleted • /p/gone.txt:(+0 -1)".padEnd(48));
+		expect(expanded).toContain(" ├─ A added • /p/new.txt:(+1 -0)".padEnd(48));
 		expect(expanded).toContain(" │ -1 before".padEnd(48));
+	});
+
+	it("groups two consecutive mixed-operation calls when patch nesting is enabled", async () => {
+		const icons = { patched: "P", edited: "E", deleted: "D" };
+		const calls = [{ files: [plainEdit] }, { files: [second] }];
+		const folded = await rowsForCalls(density, false, calls, 48, icons);
+		expect(folded.filter((line) => line.includes("P patched • old.txt gone.txt"))).toHaveLength(1);
+
+		const expanded = await rowsForCalls(density, true, calls, 48, icons);
+		expect(expanded.filter((line) => line.includes("╭─"))).toHaveLength(1);
+		expect(expanded).toContain(" ╭─ P patched • old.txt gone.txt".padEnd(48));
+		expect(expanded).toContain(" ├─ E edited • /p/old.txt:(+1 -1)".padEnd(48));
+		expect(expanded).toContain(" ├─ D deleted • /p/gone.txt:(+0 -1)".padEnd(48));
 	});
 
 	it("ends consecutive successful runs at failed and non-patch results", async () => {
@@ -401,7 +417,8 @@ describe.each(["compact", "grouped"] as const)("%s apply patch density", (densit
 			surface.chat.setToolDisplayDensity(density);
 			invoke(surface.mode, "setToolsExpanded", false);
 			const output = surface.chat.render(48).map(stripTerminalSequences);
-			expect(output.some((line) => line.includes("patched •"))).toBe(false);
+			expect(output.some((line) => line.includes("patched • old.txt gone.txt"))).toBe(false);
+			expect(output.some((line) => line.includes("patched • gone.txt new.txt"))).toBe(true);
 			expect(output.some((line) => line.includes("Between patches."))).toBe(true);
 		} finally {
 			surface.cleanup();
