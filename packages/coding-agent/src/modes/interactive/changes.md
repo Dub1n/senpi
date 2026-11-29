@@ -1,3 +1,22 @@
+## 2026-11-29 - Keep failed patches in consecutive nests
+
+### What changed
+
+- `packages/coding-agent/src/modes/interactive/components/exploration-transcript-container.ts` keeps failed patch diagnostics and any successfully applied files in the adjacent patch run.
+- `packages/coding-agent/src/modes/interactive/components/apply-patch-density.ts` gives the parent a success, failure, or mixed heading based on member outcomes.
+
+### Why
+
+- A failed call should not split the run or hide which changes actually applied.
+
+### Why an extension could not handle it
+
+- Run boundaries and fold targets belong to the transcript projection.
+
+### Expected merge conflict zones
+
+- Dense patch intake and group headings.
+
 ## 2026-11-28 - Nest adjacent patch calls
 
 ### What changed

@@ -240,7 +240,11 @@ export class ExplorationTranscriptContainer extends Container {
 		const projected: Component[] = [];
 		let previous: ToolDensityRow | undefined;
 		let previousFirst = true;
-		let patchRun: { readonly owner: ToolExecutionComponent; readonly files: PatchDensityCard[] }[] = [];
+		let patchRun: {
+			readonly owner: ToolExecutionComponent;
+			readonly files: readonly PatchDensityCard[];
+			readonly failure?: PatchDensityCard;
+		}[] = [];
 		let bashRun: DenseBashMember[] = [];
 		const lastBashStatus = new Map<string, string>();
 		const lastBashPolls = new Map<string, Set<string>>();
@@ -317,12 +321,14 @@ export class ExplorationTranscriptContainer extends Container {
 		const flushPatches = (): void => {
 			if (patchRun.length === 0) return;
 			if (this.densityNesting.patches) {
-				const files = patchRun.flatMap((run) => run.files);
-				if (patchRun.length > 1 || files.length >= 3) appendPatchGroup(patchRun[0].owner, files);
-				else for (const file of files) appendRow(file);
+				const members = patchRun.flatMap(({ failure, files }) => (failure ? [failure, ...files] : files));
+				if (patchRun.length > 1 || (!patchRun[0].failure && members.length >= 3)) {
+					appendPatchGroup(patchRun[0].owner, members);
+				} else for (const member of members) appendRow(member);
 			} else {
-				for (const { owner, files } of patchRun) {
-					if (files.length > 1) appendPatchGroup(owner, files);
+				for (const { owner, failure, files } of patchRun) {
+					if (failure) appendRow(failure);
+					if (!failure && files.length > 1) appendPatchGroup(owner, files);
 					else for (const file of files) appendRow(file);
 				}
 			}
@@ -497,15 +503,16 @@ export class ExplorationTranscriptContainer extends Container {
 			if (child instanceof ToolExecutionComponent && child.summarySnapshot.name === "apply_patch") {
 				flushReads();
 				const patch = this.applyPatchProjectionOf(child);
-				if (patch?.status === "done") {
-					patchRun.push({ owner: child, files: [...patch.files] });
+				if (patch) {
+					patchRun.push({
+						owner: child,
+						files: patch.files,
+						...(patch.status === "failed" ? { failure: patch.failure } : {}),
+					});
 					return;
 				}
 				flushPatches();
-				if (patch?.status === "failed") {
-					appendRow(patch.failure);
-					for (const file of patch.files) appendRow(file);
-				} else appendRow(child);
+				appendRow(child);
 				return;
 			}
 			flushPatches();

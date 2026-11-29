@@ -17750,3 +17750,20 @@ The summary-model resolver reads session-owned state (settings, model runtime, s
 ### Expected merge conflict zones
 
 - LOW: `_warnQueuedInputOutlivingRun` in `agent-session.ts`.
+## 2026-11-29 - Preserve the mixed patch outcome marker
+
+### What changed
+
+- `packages/coding-agent/src/core/tool-card-icons.ts` keeps `~` on mixed patch headings even when the success icon is customized.
+
+### Why
+
+- A success icon override must not hide that a patch nest contains failures.
+
+### Why an extension could not handle it
+
+- The host owns the shared icon resolver.
+
+### Expected merge conflict zones
+
+- Patch icon override precedence.

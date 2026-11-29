@@ -393,17 +393,40 @@ describe.each(["compact", "grouped"] as const)("%s apply patch density", (densit
 		expect(expanded).toContain(" ├─ D deleted • /p/gone.txt:(+0 -1)".padEnd(48));
 	});
 
-	it("ends consecutive successful runs at failed and non-patch results", async () => {
-		const failed = await rowsForCalls(density, false, [
-			{ files: [file] },
-			{ files: [], failed: true },
-			{ files: [second] },
-		]);
-		expect(failed.some((line) => line.includes("patched • old.txt gone.txt"))).toBe(false);
-		expect(failed.some((line) => line.includes("edited • old.txt"))).toBe(true);
-		expect(failed.some((line) => line.includes("patched • apply_patch"))).toBe(true);
-		expect(failed.some((line) => line.includes("deleted • gone.txt"))).toBe(true);
+	it.each([
+		{ label: "success", calls: [{ files: [plainEdit] }, { files: [second] }], glyph: "P", failures: 0 },
+		{
+			label: "mixed",
+			calls: [{ files: [plainEdit] }, { files: [], failed: true }, { files: [second] }],
+			glyph: "~",
+			failures: 1,
+		},
+		{ label: "partial", calls: [{ files: [plainEdit], failed: true }, { files: [second] }], glyph: "~", failures: 1 },
+		{
+			label: "failure",
+			calls: [
+				{ files: [], failed: true },
+				{ files: [], failed: true },
+			],
+			glyph: "!",
+			failures: 2,
+		},
+	])("uses the $label aggregate icon in both fold states", async ({ calls, glyph, failures }) => {
+		const icons = { patched: "P", "tool.failed": "!" };
+		const folded = await rowsForCalls(density, false, calls, 90, icons);
+		expect(folded.filter((line) => line.includes("╶─"))).toHaveLength(1);
+		expect(folded.join("\n")).toContain(`╶─ ${glyph} patched`);
+		const open = await rowsForCalls(density, true, calls, 90, icons);
+		expect(open.filter((line) => line.includes("╭─"))).toHaveLength(1);
+		expect(open.join("\n")).toContain(`╭─ ${glyph} patched`);
+		expect(open.filter((line) => line.includes("missing: not found"))).toHaveLength(failures);
+		if (failures < 2) {
+			expect(open.join("\n")).toContain("│ +1 after");
+			expect(open.join("\n")).toContain("│ -1 removed");
+		}
+	});
 
+	it("ends consecutive patch runs at non-patch results", async () => {
 		const surface = await explorationSurface(true, [(pi) => pi.registerTool(createApplyPatchTool())]);
 		try {
 			if (!(surface.chat instanceof ExplorationTranscriptContainer))

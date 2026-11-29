@@ -53,7 +53,11 @@ export class PatchDensityCard implements DensityCardSource {
 
 	private get foldKind(): DensityCardStructuredView["kind"] {
 		const first = this.ownerViews[0]?.view.kind ?? "patched";
-		return this.ownerViews.every(({ view }) => view.kind === first) ? first : "patched";
+		return this.ownerViews.every(
+			({ view }) => view.kind === first && (!this.densityGroup || view.status !== "failed"),
+		)
+			? first
+			: "patched";
 	}
 
 	private get defaultExpanded(): boolean {
@@ -123,14 +127,19 @@ export class PatchDensityCard implements DensityCardSource {
 		const uniqueLabels = denseReadPathLabels(
 			this.ownerViews.map(({ path }) => ({ path: path.split(" → ").at(-1) ?? path })),
 		);
-		const labels = this.ownerViews.map(({ label, path }, index) =>
-			path.includes(" → ") ? label : uniqueLabels[index],
+		const labels = this.ownerViews.map(({ label, path, view }, index) =>
+			path === "" ? view.heading.identity : path.includes(" → ") ? label : uniqueLabels[index],
 		);
+		const failures = this.ownerViews.filter(({ view }) => view.status === "failed").length;
 		const summary: DensityCardStructuredView = {
 			format: "structured",
 			kind,
 			heading: { identity: labels.join(" ") },
-			status: "done",
+			...(failures === 0
+				? { status: "done" as const }
+				: failures === this.ownerViews.length
+					? { status: "failed" as const }
+					: { statusGlyph: "~" }),
 			body: [],
 			sections: [],
 		};

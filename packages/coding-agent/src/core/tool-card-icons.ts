@@ -145,6 +145,7 @@ export function toolCardIconOverride(
 ): string | undefined {
 	if (!overrides) return undefined;
 	if (status === "failed" || glyph === "✗") return overrides["tool.failed"];
+	if (kind === "patched" && glyph === "~") return undefined;
 	if (status === "pending" || status === "queued" || status === "running" || glyph === "○")
 		return overrides["tool.pending"];
 	if (status === "detached") return overrides["tool.detached"];
