@@ -137,26 +137,40 @@ describe("assistant density cards", () => {
 		}
 	});
 
-	it("keeps handoffs native in Compact and folds them with their answer in Grouped", () => {
-		initTheme("dark");
-		const component = new AssistantMessageComponent(fauxAssistantMessage(HANDOFF));
-
-		expect(component.getDensityChildren(false)).toEqual([component]);
-		const projected = component.getDensityChildren(true);
-		const [card] = projected.filter(isDensityCardSource);
-		if (!card) throw new Error("missing handoff density card");
-		const answer = projected
-			.filter((child) => child !== card)
-			.flatMap((child) => child.render(120))
-			.map(stripAnsi)
-			.join("\n");
-		expect(answer).toContain("the answer stays visible");
-		expect(component.render(120).join("\n")).toContain("the answer stays visible");
-
-		card.setExpanded(true);
-		expect(card.render(120).map(stripAnsi).join("\n")).toContain(HANDOFF);
-		expect(component.getDensityChildren(false)).toEqual([component]);
-		expect(component.render(120).join("\n")).toContain("the answer stays visible");
-		expect(cards(component, true)).toHaveLength(1);
-	});
+	it.each(["compact", "grouped"] as const)(
+		"keeps the Handoff heading and swaps its answer on a %s click",
+		(density) => {
+			initTheme("dark");
+			const transcript = new ExplorationTranscriptContainer({
+				tailBudget: 10,
+				warmChunkSize: 10,
+				requestRender: () => {},
+			});
+			try {
+				transcript.addChild(new AssistantMessageComponent(fauxAssistantMessage(HANDOFF)));
+				transcript.setToolDisplayDensity(density);
+				const width = 160;
+				const title = "↗ handoff • now: review · next: report";
+				const toggle = (frame: string) => {
+					const lines = transcript.render(width).map(stripAnsi);
+					const row = lines.findIndex((line) => line.includes(`${frame} ${title}`));
+					expect(row).toBeGreaterThanOrEqual(0);
+					dispatchMouseEvent(transcript, press(row, width, lines.length));
+					expect(dispatchMouseEvent(transcript, click(row, width, lines.length))?.handled).toBe(true);
+				};
+				const answer = "the answer stays visible.";
+				const render = () => transcript.render(width).map((line) => stripAnsi(line).trim());
+				expect(render()).toContain(answer);
+				toggle("╶─");
+				const open = render();
+				expect(open).toContain(`╭─ ${title}`);
+				expect(open).toContain(`│ ${HANDOFF}`);
+				expect(open).not.toContain(answer);
+				toggle("╭─");
+				expect(render()).toContain(answer);
+			} finally {
+				transcript.dispose();
+			}
+		},
+	);
 });
