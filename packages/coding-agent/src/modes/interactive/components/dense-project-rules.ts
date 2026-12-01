@@ -168,11 +168,18 @@ export class DenseProjectRulesRun implements DensityCardSource {
 			const open = hasRules && this.folds.memberOpen(index, "project-rules");
 			if (hasRules && index === this.members.length - 1 && !open) terminalFoldedSection = sections.length;
 			const noticeCard = projectRulesDensityCard([member.notice], width, true, true);
+			const count = member.notice.rules.length;
+			const countLabel = `${count} ${count === 1 ? "rule" : "rules"} matched`;
+			const countFits = visibleWidth(`● project rules • ${countLabel}`) <= width - 4;
 			sectionControls.push(hasRules ? index : undefined);
 			sections.push({
 				placement: "frame",
-				heading: { kind: "project-rules", heading: noticeCard.heading, statusGlyph: "●" },
-				body: [],
+				heading: {
+					kind: "project-rules",
+					heading: countFits ? noticeCard.heading : { ...noticeCard.heading, details: [] },
+					statusGlyph: "●",
+				},
+				body: !countFits && count > 0 ? [{ type: "text", lines: [countLabel] }] : [],
 			});
 			if (open) appendRuleMembers(index);
 		}

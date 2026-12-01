@@ -1,3 +1,23 @@
+## 2026-12-01 - Preserve narrow rule and test-result rows
+
+### What changed
+
+- `packages/coding-agent/src/modes/interactive/components/dense-project-rules.ts` puts a notice's matched count on a clickable detail row when the title cannot fit it.
+- `packages/coding-agent/src/modes/interactive/components/tool-density-row.ts` keeps explicit pre-wrapped member labels intact and includes their rows in the same fold target.
+- `packages/coding-agent/src/modes/interactive/components/terminal-test-completion.ts` shows validated test counts immediately after the Bash session ID, rather than letting the runner label crowd out the result.
+
+### Why
+
+- In narrow Compact and Grouped views, matched paths must preserve significant spaces and remain independently foldable, and a completed test's result must stay visible ahead of ancillary details.
+
+### Why an extension could not handle it
+
+- The host's dense transcript owns structured row projection, frame width calculation, and fold hit regions.
+
+### Expected merge conflict zones
+
+- Project rule notice projection, expanded member layout, and persisted Bash completion headings.
+
 ## 2026-12-01 - Restore dense title styling and member click ownership
 
 ### What changed

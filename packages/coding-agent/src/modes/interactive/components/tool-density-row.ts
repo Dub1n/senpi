@@ -355,7 +355,8 @@ export class ToolDensityRow implements Component {
 						: renderStructuredHeading(heading, sectionStyle);
 				const headerStart = frame.length;
 				const glyph = view.memberControls?.terminalFoldedSection === sectionIndex ? "╰─" : "├─";
-				frame.push(renderHeading(` ${style.frame(glyph)} `, label));
+				const prefix = ` ${style.frame(glyph)} `;
+				frame.push(...(label.includes("\n") ? renderLabel(prefix, label) : [renderHeading(prefix, label)]));
 				appendContent(bodyPrefix, renderBlocks(section.body, contentWidth, sectionStyle.bodyRole));
 				const member = view.memberControls?.sections[sectionIndex];
 				if (member !== undefined) members.push({ start: headerStart, end: frame.length, member });

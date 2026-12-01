@@ -41,13 +41,14 @@ export class TerminalTestCompletion extends Text {
 		const id: unknown = Reflect.get(value, "id");
 		const summary = readTestSummary(Reflect.get(value, "testSummary"));
 		if (typeof id !== "string" || !/^bash_(?:c\d+_)?\d+$/.test(id) || summary === undefined) return undefined;
+		const sessionId = displayBashSessionId(id);
 		return new TerminalTestCompletion(
 			{
 				format: "structured",
 				kind: "bash-output",
 				heading: {
-					identity: displayBashSessionId(id),
-					details: [`${summary.runner} run`, formatTestSummary(summary)],
+					identity: sessionId,
+					description: `${sessionId} · ${formatTestSummary(summary)}`,
 				},
 				status: summary.failed > 0 ? "failed" : "done",
 				body: typeof content === "string" ? [{ type: "text", lines: content.split("\n") }] : [],
