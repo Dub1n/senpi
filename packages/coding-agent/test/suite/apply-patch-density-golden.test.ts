@@ -181,8 +181,7 @@ describe.each(["compact", "grouped"] as const)("%s apply patch density", (densit
 		expect(folded.filter((line) => line.includes("patched • old.txt gone.txt new.txt"))).toHaveLength(1);
 		const expanded = await rows(density, true, [plainEdit, second, third]);
 		expect(expanded.filter((line) => line.includes("╭─"))).toHaveLength(1);
-		expect(expanded).toContain(" ╭─ ✓ patched • old.txt gone.txt new.txt".padEnd(48));
-		expect(expanded).toContain(" ├─ ✓ edited • /p/old.txt:(+1 -1)".padEnd(48));
+		expect(expanded).toContain(" ╭─ ✓ edited • /p/old.txt:(+1 -1)".padEnd(48));
 		expect(expanded).toContain(" ├─ ✓ deleted • /p/gone.txt:(+0 -1)".padEnd(48));
 		expect(expanded).toContain(" ├─ ✓ added • /p/new.txt:(+1 -0)".padEnd(48));
 		expect(expanded).toContain(" │ -1 before".padEnd(48));
@@ -373,8 +372,7 @@ describe.each(["compact", "grouped"] as const)("%s apply patch density", (densit
 		expect(folded.some((line) => line.includes("P patched • old.txt gone.txt new.txt"))).toBe(true);
 		const expanded = await rowsForCalls(density, true, calls, 48, icons);
 		expect(expanded.filter((line) => line.includes("╭─"))).toHaveLength(1);
-		expect(expanded).toContain(" ╭─ P patched • old.txt gone.txt new.txt".padEnd(48));
-		expect(expanded).toContain(" ├─ E edited • /p/old.txt:(+1 -1)".padEnd(48));
+		expect(expanded).toContain(" ╭─ E edited • /p/old.txt:(+1 -1)".padEnd(48));
 		expect(expanded).toContain(" ├─ D deleted • /p/gone.txt:(+0 -1)".padEnd(48));
 		expect(expanded).toContain(" ├─ A added • /p/new.txt:(+1 -0)".padEnd(48));
 		expect(expanded).toContain(" │ -1 before".padEnd(48));
@@ -388,8 +386,7 @@ describe.each(["compact", "grouped"] as const)("%s apply patch density", (densit
 
 		const expanded = await rowsForCalls(density, true, calls, 48, icons);
 		expect(expanded.filter((line) => line.includes("╭─"))).toHaveLength(1);
-		expect(expanded).toContain(" ╭─ P patched • old.txt gone.txt".padEnd(48));
-		expect(expanded).toContain(" ├─ E edited • /p/old.txt:(+1 -1)".padEnd(48));
+		expect(expanded).toContain(" ╭─ E edited • /p/old.txt:(+1 -1)".padEnd(48));
 		expect(expanded).toContain(" ├─ D deleted • /p/gone.txt:(+0 -1)".padEnd(48));
 	});
 
@@ -411,14 +408,16 @@ describe.each(["compact", "grouped"] as const)("%s apply patch density", (densit
 			glyph: "!",
 			failures: 2,
 		},
-	])("uses the $label aggregate icon in both fold states", async ({ calls, glyph, failures }) => {
+	])("uses the $label aggregate icon only when folded", async ({ calls, glyph, failures }) => {
 		const icons = { patched: "P", "tool.failed": "!" };
 		const folded = await rowsForCalls(density, false, calls, 90, icons);
 		expect(folded.filter((line) => line.includes("╶─"))).toHaveLength(1);
 		expect(folded.join("\n")).toContain(`╶─ ${glyph} patched`);
 		const open = await rowsForCalls(density, true, calls, 90, icons);
 		expect(open.filter((line) => line.includes("╭─"))).toHaveLength(1);
-		expect(open.join("\n")).toContain(`╭─ ${glyph} patched`);
+		expect(open.join("\n")).toContain(
+			"failed" in calls[0] ? "╭─ ! patched • apply_patch · failed" : "╭─ ✓ edited • /p/old.txt",
+		);
 		expect(open.filter((line) => line.includes("missing: not found"))).toHaveLength(failures);
 		if (failures < 2) {
 			expect(open.join("\n")).toContain("│ +1 after");

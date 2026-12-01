@@ -1,3 +1,25 @@
+## 2026-12-01 - Restore dense title styling and member click ownership
+
+### What changed
+
+- `packages/coding-agent/src/modes/interactive/components/density-card-style.ts` uses the Eval accent for the title and the muted role for its details. `packages/coding-agent/src/modes/interactive/components/notification-card.ts` styles `status` as a title name, and `packages/coding-agent/src/modes/interactive/interactive-mode.ts` prints `resumed session` in lowercase.
+- `packages/coding-agent/src/modes/interactive/components/tool-density-row.ts` truncates in-frame headings to a single row and associates member headers, body rows, and gutters with their fold targets. `packages/coding-agent/src/modes/interactive/components/density-nest.ts` keeps ownership when it flattens member detail sections.
+- `packages/coding-agent/src/modes/interactive/components/apply-patch-density.ts` shows the aggregate result only while folded. When opened, the first member starts the frame and retains its own status icon.
+- `packages/coding-agent/src/modes/interactive/components/tool-execution.ts` supplies the original arguments to the question heading. `packages/coding-agent/src/modes/interactive/components/user-message.ts` projects only deferred answers into dense question frames. `packages/coding-agent/src/modes/interactive/components/ask-user-answer-chip.ts` and `packages/coding-agent/src/modes/interactive/interactive-mode.ts` recover a title from the originating tool call when older replay metadata has no header.
+
+### Why
+
+- A wrapped title looked like multiple members, and opening or closing a member should not require a click on its title. Only the first row's outer gutter should fold the entire open nest.
+
+### Why an extension could not handle it
+
+- Semantic title roles, frame layout, and mouse hit regions are owned by the shared interactive transcript renderer.
+- Deferred answers are user messages; the host connects them to their original question while preserving model content and the Default answer chip.
+
+### Expected merge conflict zones
+
+- Status notices, dense heading style and rendering, patch nest projection, and grouped fold hit testing.
+
 ## 2026-11-29 - Keep failed patches in consecutive nests
 
 ### What changed

@@ -21,7 +21,7 @@ export function hasDensityMemberBody(view: DensityCardStructuredView): boolean {
 	return hasBody(view.body) || view.sections.some((section) => hasBody(section.body));
 }
 
-/** Flatten member-owned sections into one frame. Only actual member headings are fold controls. */
+/** Flatten members into one frame while retaining ownership of their detail sections. */
 export function densityNestView(
 	first: DensityCardStructuredView,
 	rest: readonly DensityCardStructuredView[],
@@ -30,7 +30,7 @@ export function densityNestView(
 	const firstHasBody = hasDensityMemberBody(first);
 	const firstOpen = firstHasBody && isOpen(0, first);
 	const sections = firstOpen ? [...first.sections] : [];
-	const memberIndexes: (number | undefined)[] = sections.map(() => undefined);
+	const memberIndexes: (number | undefined)[] = sections.map(() => 0);
 	let terminalFoldedSection: number | undefined;
 	for (const [index, view] of rest.entries()) {
 		const hasDetail = hasDensityMemberBody(view);
@@ -50,7 +50,7 @@ export function densityNestView(
 		});
 		if (open) {
 			for (const section of view.sections) {
-				memberIndexes.push(undefined);
+				memberIndexes.push(index + 1);
 				sections.push(section);
 			}
 		}

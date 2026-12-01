@@ -107,8 +107,7 @@ export class ToolDensityRow implements Component {
 				readonly height: number;
 				readonly inset: number;
 				readonly renderInset: number;
-				readonly firstMember?: boolean;
-				readonly sectionHeaders?: readonly {
+				readonly members?: readonly {
 					readonly start: number;
 					readonly end: number;
 					readonly member: number;
@@ -271,9 +270,15 @@ export class ToolDensityRow implements Component {
 				applyBackgroundToLine(prefix + line, width, paint, this.grouped ? "replace" : "fill"),
 			);
 		};
-		const title = truncateToWidth(renderDensityCardSummary(view, style, true), Math.max(0, width - 4), "…");
-		const frame = renderLabel(` ${style.frame("╭─")} `, title);
-		const sectionHeaders: { start: number; end: number; member: number }[] = [];
+		const renderHeading = (prefix: string, content: string): string =>
+			applyBackgroundToLine(
+				prefix + truncateToWidth(content.replace(/[\r\n]+/gu, " "), Math.max(0, width - visibleWidth(prefix)), "…"),
+				width,
+				paint,
+				this.grouped ? "replace" : "fill",
+			);
+		const frame = [renderHeading(` ${style.frame("╭─")} `, renderDensityCardSummary(view, style, true))];
+		const members: { start: number; end: number; member: number }[] = [];
 		const livePreview = "summarySnapshot" in this.card && this.card.summarySnapshot.pending;
 		const frameImages = "summarySnapshot" in this.card && this.card.summarySnapshot.stockReadImage;
 		const appendContent = (prefix: string, content: readonly string[], frameImageLines = false): void => {
@@ -329,6 +334,7 @@ export class ToolDensityRow implements Component {
 			const progress = this.card.renderDensityProgress();
 			if (progress) frame.push(...renderLabel(bodyPrefix, progress));
 		}
+		if (view.memberControls?.first) members.push({ start: 0, end: frame.length, member: 0 });
 		const after: string[] = [];
 		if (view.format === "structured") {
 			for (const [sectionIndex, section] of view.sections.entries()) {
@@ -349,10 +355,10 @@ export class ToolDensityRow implements Component {
 						: renderStructuredHeading(heading, sectionStyle);
 				const headerStart = frame.length;
 				const glyph = view.memberControls?.terminalFoldedSection === sectionIndex ? "╰─" : "├─";
-				frame.push(...renderLabel(` ${style.frame(glyph)} `, label));
-				const member = view.memberControls?.sections[sectionIndex];
-				if (member !== undefined) sectionHeaders.push({ start: headerStart, end: frame.length, member });
+				frame.push(renderHeading(` ${style.frame(glyph)} `, label));
 				appendContent(bodyPrefix, renderBlocks(section.body, contentWidth, sectionStyle.bodyRole));
+				const member = view.memberControls?.sections[sectionIndex];
+				if (member !== undefined) members.push({ start: headerStart, end: frame.length, member });
 			}
 		} else {
 			for (const section of view.sections) {
@@ -364,11 +370,13 @@ export class ToolDensityRow implements Component {
 					continue;
 				}
 				const label = style.title({ name: section.name, detail: section.label, glyph: section.statusGlyph });
-				frame.push(...renderLabel(` ${style.frame("├─")} `, label));
+				frame.push(renderHeading(` ${style.frame("├─")} `, label));
 				appendContent(bodyPrefix, section.render(contentWidth, this.grouped));
 			}
 		}
 		if (view.memberControls?.terminalFoldedSection === undefined) {
+			const lastMember = members.at(-1);
+			if (lastMember?.end === frame.length) lastMember.end++;
 			frame.push(...renderLabel(` ${style.frame("╰─")}`, ""));
 		}
 		const blank = applyBackgroundToLine("", width, paint);
@@ -384,8 +392,7 @@ export class ToolDensityRow implements Component {
 			height: rows.length,
 			inset: 0,
 			renderInset: 0,
-			firstMember: view.memberControls?.first,
-			...(sectionHeaders.length > 0 ? { sectionHeaders } : {}),
+			...(members.length > 0 ? { members } : {}),
 		};
 		const lines = [...(this.first ? ["", blank] : []), ...rows, ...(this.last ? [blank] : [])];
 		copyLineSources(rows, lines, this.first ? 2 : 0);
@@ -454,12 +461,10 @@ export class ToolDensityRow implements Component {
 			"toggleDensityMember" in this.card &&
 			this.card.toggleDensityMember
 		) {
-			if (row === 0 && (!expanded || event.x < 3)) {
+			if (row === 0 && (!expanded || event.x < 4)) {
 				this.card.setExpanded(!expanded);
-			} else if (expanded && detail?.firstMember && row === 0 && event.x >= 4) {
-				this.card.toggleDensityMember(0);
 			} else if (expanded && detail) {
-				const target = detail.sectionHeaders?.find(({ start, end }) => row >= start && row < end);
+				const target = detail.members?.find(({ start, end }) => row >= start && row < end);
 				if (!target) return undefined;
 				this.card.toggleDensityMember(target.member);
 			} else {

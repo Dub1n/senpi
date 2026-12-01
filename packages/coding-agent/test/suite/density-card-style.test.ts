@@ -16,7 +16,9 @@ import { resolveSourceSelection } from "../../../tui/src/selection-source.ts";
 import { linearRanges } from "../../../tui/src/source-ranges.ts";
 import { VirtualTerminal } from "../../../tui/test/virtual-terminal.ts";
 import { renderTodoCall, renderTodoResult } from "../../src/core/extensions/builtin/todotools/tools/todo-card.ts";
+import { TOOL_NAMES } from "../../src/core/extensions/builtin/ask-user/family.ts";
 import { ExplorationTranscriptContainer } from "../../src/modes/interactive/components/exploration-transcript-container.ts";
+import { NotificationCard } from "../../src/modes/interactive/components/notification-card.ts";
 import { ToolDensityRow } from "../../src/modes/interactive/components/tool-density-row.ts";
 import { ToolExecutionComponent } from "../../src/modes/interactive/components/tool-execution.ts";
 import { initTheme, theme } from "../../src/modes/interactive/theme/theme.ts";
@@ -204,6 +206,31 @@ describe("semantic density card styling", () => {
 	);
 
 	describe.each(["compact", "grouped"] as const)("%s", (density) => {
+		it("colors the status name without coloring its resumed-session detail", async () => {
+			const color = parseColor("#7cbddb");
+			const row = new ToolDensityRow(
+				new NotificationCard("info", "resumed session"),
+				() => {},
+				() => ({
+					colorFrames: false,
+					colorIcons: false,
+					colorNames: true,
+					overrides: new Map([["system", color]]),
+				}),
+			);
+			row.setLayout(density === "grouped", true, true);
+			const rows = row.render(width);
+			const heading = stripTerminalSequences(rows[2]);
+			expect(heading.trim()).toBe("╶─ i status • resumed session");
+			using terminal = await terminalRows(rows);
+			using swatches = await terminalRows([
+				styleText("N", { fg: color }, theme.getColorMode()),
+				theme.fg("dim", "D"),
+			]);
+			expect(cellOf(terminal, 2, heading.indexOf("status")).color).toEqual(cellOf(swatches, 0, 0).color);
+			expect(cellOf(terminal, 2, heading.indexOf("resumed")).color).toEqual(cellOf(swatches, 1, 0).color);
+		});
+
 		it.each([
 			{ op: "drop", status: "abandoned", glyph: "×", strike: false },
 			{ op: "done", status: "completed", glyph: "✓", strike: true },
@@ -258,9 +285,9 @@ describe("semantic density card styling", () => {
 			{ status: undefined, isError: true, glyph: "✗" },
 		])("uses a stable question heading in both views ($status)", ({ status, isError, glyph }) => {
 			const card = new ToolExecutionComponent(
-				"request_user_input",
+				TOOL_NAMES.codex,
 				"question-state",
-				{},
+				{ questions: [{ header: "Auth", question: "Which flow should be used?" }] },
 				{},
 				undefined,
 				new TUI(new VirtualTerminal()),
@@ -271,7 +298,8 @@ describe("semantic density card styling", () => {
 				card.updateResult({ content: [{ type: "text", text: content }], details: { status }, isError });
 				const row = new ToolDensityRow(card, () => {});
 				row.setLayout(density === "grouped", true, true);
-				const heading = `${glyph} question • ${status ?? "failed"}`;
+				const detail = status === "answered" ? "answered" : "unanswered";
+				const heading = `${glyph} question • ${detail} · Auth`;
 				expect(row.render(76).map(stripTerminalSequences).join("\n")).toContain(`╶─ ${heading}`);
 				card.setExpanded(true);
 				const expanded = row.render(76).map(stripTerminalSequences);
@@ -465,7 +493,7 @@ describe("semantic density card styling", () => {
 			}
 		});
 
-		it("colors the output label with the eval override without tinting its body or summary", async () => {
+		it("colors both the eval title and output label without tinting the body", async () => {
 			const summary = "Review result";
 			const args = { language: "js", code: 'print("Example payload");', summary };
 			const evalAccent = parseColor("#7cbddb");
@@ -513,7 +541,7 @@ describe("semantic density card styling", () => {
 					styleText("N", { fg: evalAccent }, theme.getColorMode()),
 					theme.fg("toolOutput", "N"),
 				]);
-				expect(cellOf(terminal, title, 6).color).toEqual(cellOf(swatch, 0, 0).color);
+				expect(cellOf(terminal, title, 6).color).toEqual(cellOf(swatch, 1, 0).color);
 				expect(cellOf(terminal, output, 4).color).toEqual(cellOf(swatch, 1, 0).color);
 				expect(cellOf(terminal, output + 1, 3).color).toEqual(cellOf(swatch, 2, 0).color);
 				expect(cellOf(terminal, title, 4).color).toEqual(cellOf(terminal, title, 1).color);
@@ -569,7 +597,7 @@ describe("semantic density card styling", () => {
 				using openTerminal = await terminalRows(open);
 				using swatches = await terminalRows([
 					theme.bg("toolSuccessBg", theme.style("N", { fg: "syntaxType", bold: true })),
-					theme.bg("toolSuccessBg", theme.fg("text", "D")),
+					theme.bg("toolSuccessBg", theme.fg("muted", "D")),
 					theme.bg("toolSuccessBg", theme.fg("borderMuted", "F")),
 					theme.bg("toolSuccessBg", theme.style("T", { fg: "warning", italic: true })),
 				]);

@@ -1,9 +1,11 @@
 import { type Component, Container, MouseRegion, truncateToWidth } from "@earendil-works/pi-tui";
+import { TOOL_NAMES } from "../../../core/extensions/builtin/ask-user/family.ts";
 import {
 	type AskUserAnswerFrame,
 	isCancelledWithAnswersLine,
 } from "../../../core/extensions/builtin/ask-user/format.ts";
 import { ASK_USER_QUESTION_ENTRY } from "../../../core/extensions/builtin/ask-user/notify.ts";
+import { firstQuestionTitle } from "../../../core/extensions/builtin/ask-user/render.ts";
 import type { SessionEntry } from "../../../core/session-manager.ts";
 import { stripAnsi } from "../../../utils/ansi.ts";
 import { theme } from "../theme/theme.ts";
@@ -22,6 +24,23 @@ export function getAskUserAnswerHeaders(entries: readonly SessionEntry[], reques
 		return headers.filter((header): header is string => typeof header === "string");
 	}
 	return [];
+}
+
+/** Recover a replay title when the UI-only header entry is missing. */
+export function getAskUserAnswerFallbackTitle(entries: readonly SessionEntry[], requestId: string): string | undefined {
+	for (let index = entries.length - 1; index >= 0; index--) {
+		const entry = entries[index];
+		if (entry.type !== "message" || entry.message.role !== "assistant") continue;
+		for (const block of entry.message.content) {
+			if (
+				block.type === "toolCall" &&
+				block.id === requestId &&
+				(block.name === TOOL_NAMES.codex || block.name === TOOL_NAMES.claude)
+			)
+				return firstQuestionTitle(block.arguments);
+		}
+	}
+	return undefined;
 }
 
 function summaryRows(frame: AskUserAnswerFrame, headers: readonly string[]): string[] {

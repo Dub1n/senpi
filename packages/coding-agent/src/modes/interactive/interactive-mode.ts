@@ -207,7 +207,11 @@ import {
 	waitForPromptDisposition,
 } from "./compaction-queue-transfer.ts";
 import { ArminComponent } from "./components/armin.ts";
-import { getAskUserAnswerHeaders, parseAskUserAnswerFrame } from "./components/ask-user-answer-chip.ts";
+import {
+	getAskUserAnswerFallbackTitle,
+	getAskUserAnswerHeaders,
+	parseAskUserAnswerFrame,
+} from "./components/ask-user-answer-chip.ts";
 import { matchesAskUserAnswerKey } from "./components/ask-user-answer-key.ts";
 import {
 	ASK_USER_WIDGET_KEY,
@@ -6524,12 +6528,17 @@ export class InteractiveMode {
 						}
 					} else {
 						const answer = parseAskUserAnswerFrame(textContent);
+						const branch = answer ? this.sessionManager.getBranch() : undefined;
+						const headers = answer && branch ? getAskUserAnswerHeaders(branch, answer.requestId) : undefined;
 						const userComponent = new UserMessageComponent(
 							textContent,
 							this.getMarkdownThemeWithSettings(),
 							this.outputPad,
 							this.getMarkdownTransformers(),
-							answer ? getAskUserAnswerHeaders(this.sessionManager.getBranch(), answer.requestId) : undefined,
+							headers,
+							answer && branch && !headers?.[0]
+								? getAskUserAnswerFallbackTitle(branch, answer.requestId)
+								: undefined,
 						);
 						this.chatContainer.addChild(userComponent);
 					}
@@ -9327,7 +9336,7 @@ export class InteractiveMode {
 			if (warning !== undefined) this.showWarning(warning);
 			const switchTimings = formatTimings("switch");
 			this.showStatus(
-				switchTimings === undefined ? "Resumed session" : `Resumed session | switch timings: ${switchTimings}`,
+				switchTimings === undefined ? "resumed session" : `resumed session | switch timings: ${switchTimings}`,
 			);
 			return result;
 		} catch (error: unknown) {
@@ -9353,7 +9362,7 @@ export class InteractiveMode {
 								this.sessionManager.getSessionId(),
 							);
 				if (warning !== undefined) this.showWarning(warning);
-				this.showStatus("Resumed session in current cwd");
+				this.showStatus("resumed session in current cwd");
 				return result;
 			}
 			return this.handleFatalRuntimeError("Failed to resume session", error);

@@ -1,3 +1,21 @@
+## 2026-12-01 - Show question outcome and title together
+
+### What changed
+
+- `packages/coding-agent/src/core/extensions/builtin/ask-user/render.ts` labels submitted answers separately from unanswered or draft outcomes and displays the short header or truncated question in both fold states.
+
+### Why
+
+- A pending question, a canceled draft, and a submitted comment should not share the same answer label.
+
+### Why an extension could not handle it
+
+- The built-in owns the answer result data and the fallback renderer for both question tool names.
+
+### Expected merge conflict zones
+
+- Structured dense question headings and status classification.
+
 ## 2026-11-25 - Project question outcomes into dense cards
 
 ### What changed

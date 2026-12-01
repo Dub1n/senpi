@@ -46,6 +46,7 @@ export class NotificationCard extends TranscriptStatusText implements DensityCar
 	readonly coalescesDefaultStatus: boolean;
 	private readonly kind: NotificationKind;
 	private readonly heading: string;
+	private readonly statusDetail: string | undefined;
 	private readonly body: string;
 	private defaultIcon: string | undefined;
 
@@ -60,6 +61,7 @@ export class NotificationCard extends TranscriptStatusText implements DensityCar
 		this.kind = kind;
 		this.coalescesDefaultStatus = kind === "info" || kind === "hot-reload";
 		this.heading = notificationHeading(kind, message, options.heading);
+		this.statusDetail = kind === "info" && options.heading === undefined ? message.split(/\r?\n/u, 1)[0] : undefined;
 		this.body = options.body ?? message;
 	}
 
@@ -78,7 +80,10 @@ export class NotificationCard extends TranscriptStatusText implements DensityCar
 		return {
 			format: "structured",
 			kind: this.kind === "tool" ? "tool" : "system",
-			heading: { description: this.heading },
+			heading:
+				this.statusDetail === undefined
+					? { description: this.heading }
+					: { identity: "status", details: [this.statusDetail] },
 			statusGlyph: statusGlyph(this.kind),
 			body: [{ type: "text", lines: this.body.split(/\r?\n/u) }],
 			sections: [],

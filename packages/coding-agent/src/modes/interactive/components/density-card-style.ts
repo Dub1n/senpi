@@ -115,7 +115,14 @@ const cardRegistry = {
 	grep: { name: "grep", accent: "mdLink", frame: "accent", body: "text", section: "muted" },
 	ls: { name: "ls", accent: "mdLink", frame: "accent", body: "text", section: "muted" },
 	compaction: { name: "compacted", accent: memoryAccent, frame: "accent", body: "text", section: "muted" },
-	system: { name: "system", accent: "muted", frame: "accent", body: "text", section: "muted" },
+	system: {
+		name: "system",
+		accent: "muted",
+		frame: "accent",
+		body: "text",
+		section: "muted",
+		identityPlacement: "name",
+	},
 } as const satisfies Readonly<Record<DensityCardKind, DensityCardPalette>>;
 
 function cardColorKind(kind: DensityCardKind): DensityCardKind {
@@ -179,7 +186,7 @@ export function densityCardStyle(colors: DensityCardDisplay, kind?: DensityCardK
 		frame: (gutter: string) => paint(gutter, colors.colorFrames ? frameColor : "borderMuted"),
 		iconPrefix,
 		label: paintName,
-		description: (label: string) => titleText(label, kind === "eval" ? "toolTitle" : "dim"),
+		description: (label: string) => (kind === "eval" ? paintName(label) : titleText(label, "dim")),
 		titleSection: paintName,
 		sectionLabel: (label: string, bold?: boolean) => titleText(label, "muted", undefined, undefined, bold),
 		bodyRole: palette?.body ?? "text",
@@ -187,9 +194,16 @@ export function densityCardStyle(colors: DensityCardDisplay, kind?: DensityCardK
 		title: ({ name, detail, glyph, status }: DensityTitle) => {
 			const marker = glyph === undefined && status === undefined ? "" : iconPrefix(glyph ?? "", status);
 			if (name === undefined)
-				return marker + (kind === undefined || kind === "eval" ? detail : neutralDetail(detail));
+				return (
+					marker +
+					(kind === "eval"
+						? paintName(stripTerminalSequences(detail))
+						: kind === undefined
+							? detail
+							: neutralDetail(detail))
+				);
 			const painted = paintName(name);
-			return marker + painted + neutralDetail(detail, kind === "eval" ? "text" : "dim");
+			return marker + painted + neutralDetail(detail, kind === "eval" ? "muted" : "dim");
 		},
 	};
 }
@@ -216,7 +230,7 @@ function titleText(text: string, fg: ThemeColor, italic?: boolean, strikethrough
 		.join("");
 }
 
-function headingText(text: DensityCardText, role: "dim" | "text"): string {
+function headingText(text: DensityCardText, role: "dim" | "muted"): string {
 	if (typeof text === "string") return titleText(text, role);
 	return text
 		.map((span) => {
@@ -235,7 +249,7 @@ export function densityCardHeading(
 	if (heading.description !== undefined) return style.description(heading.description);
 	const palette: DensityCardPalette = cardRegistry[kind];
 	const name = palette.identityPlacement === "name" && heading.identity ? heading.identity : palette.name;
-	const detailRole = kind === "eval" ? "text" : "dim";
+	const detailRole = kind === "eval" ? "muted" : "dim";
 	const identitySuffix = heading.identitySuffix === undefined ? "" : headingText(heading.identitySuffix, detailRole);
 	const identity = heading.identity ? headingText(heading.identity, detailRole) + identitySuffix : "";
 	const details =
@@ -252,7 +266,7 @@ export function densityCardHeading(
 }
 
 /** Retain only italic and strike from a semantic suffix, not its original color or weight. */
-function neutralDetail(detail: string, role: "dim" | "text" = "dim"): string {
+function neutralDetail(detail: string, role: "dim" | "muted" = "dim"): string {
 	let italic = false;
 	let strikethrough = false;
 	let text = "";

@@ -199,6 +199,7 @@ export class ToolExecutionComponent extends Container {
 			this.result ? { ...this.result, details: this.result.details } : undefined,
 			this.result?.isError ?? false,
 			options.expanded,
+			this.args,
 		);
 		if (questionView !== undefined) return questionView;
 		const taskView = omoTaskDensityCard({

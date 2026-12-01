@@ -106,12 +106,12 @@ describe.each(["compact", "grouped"] as const)("%s patch fold controls", (densit
 			const added = patch("new", add("/p/new.txt", "+1 show-new-file"));
 			invoke(surface.mode, "renderSessionItems", added);
 			const renamed = surface.text(width);
-			expect(renamed).toMatch(/╭─.*patched/u);
+			expect(renamed).toMatch(/╭─.*edited.*repeated\.txt/u);
 			expect(renamed).toContain("show-new-file");
 			expect(renamed).not.toContain("middle-before");
 
 			// Splitting and recombining the run must not recreate its member choices.
-			clickHeading(/╭─.*patched/u);
+			clickHeading(/╭─.*edited.*repeated\.txt/u);
 			clickHeading(/╶─.*patched/u);
 			chat.setDenseCardPreferences(
 				{ edited: "folded", added: "unfolded", patched: "folded" },
@@ -216,11 +216,11 @@ describe.each(["compact", "grouped"] as const)("%s patch fold controls", (densit
 			await surface.event({ type: "tool_execution_end", toolCallId, toolName, result: joined[1], isError: false });
 
 			const opened = surface.text(width);
-			expect(opened).toMatch(/^ ╭─.*patched/mu);
+			expect(opened).toMatch(/^ ╭─.*edited.*repeated\.txt/mu);
 			expect(opened.match(/joining-(before|after|added)/gu)).toHaveLength(3);
 			expect(opened).toContain("middle-before");
 			expect(opened).not.toMatch(/│ -1 before/u);
-			clickLabel(/╭─.*patched/u, 1);
+			clickLabel(/╭─.*edited.*repeated\.txt/u, 1);
 			expect(surface.text(width)).toMatch(/^\s*╶─.*patched/mu);
 
 			const untouched = patch("untouched", appended);

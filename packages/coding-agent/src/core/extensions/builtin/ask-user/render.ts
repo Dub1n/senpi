@@ -1,8 +1,15 @@
-import { type DensityCardStructuredView, sanitizeTerminalLabel, Text } from "@earendil-works/pi-tui";
+import {
+	type DensityCardStructuredView,
+	sanitizeTerminalLabel,
+	stripTerminalSequences,
+	Text,
+	truncateToWidth,
+} from "@earendil-works/pi-tui";
 import { defaultToolCardTitle } from "../../../default-tool-card-title.ts";
 import { toolResultUserWords } from "../../../tool-result-user-words.ts";
 import type { ToolDefinition } from "../../types.ts";
 import { TOOL_NAMES } from "./family.ts";
+import { isCancelledWithAnswersLine } from "./format.ts";
 import { resolveUserWordReferences } from "./user-words.ts";
 
 export const renderCall: NonNullable<ToolDefinition["renderCall"]> = (args, theme, context) => {
@@ -50,23 +57,54 @@ function questionGlyph(details: unknown, isError: boolean): string {
 	return isError ? "✗" : status === "cancelled" ? "×" : "?";
 }
 
+/** Prefer a short header and fall back to the question text for incomplete or legacy arguments. */
+export function firstQuestionTitle(args: unknown): string | undefined {
+	if (typeof args !== "object" || args === null || !("questions" in args) || !Array.isArray(args.questions))
+		return undefined;
+	const [question] = args.questions;
+	if (typeof question !== "object" || question === null) return undefined;
+	if ("header" in question && typeof question.header === "string" && question.header.trim())
+		return sanitizeTerminalLabel(question.header.trim());
+	if ("question" in question && typeof question.question === "string" && question.question.trim())
+		return stripTerminalSequences(truncateToWidth(sanitizeTerminalLabel(question.question.trim()), 48, "…"));
+	return undefined;
+}
+
 /** Frame both stock question tools in dense mode. */
 export function questionDensityCard(
 	name: string,
 	result: Parameters<NonNullable<ToolDefinition["renderResult"]>>[0] | undefined,
 	isError: boolean,
 	expanded: boolean,
+	args?: unknown,
 ): DensityCardStructuredView | undefined {
 	if (name !== TOOL_NAMES.codex && name !== TOOL_NAMES.claude) return undefined;
 	const details: unknown = result?.details;
 	const rawStatus = details && typeof details === "object" && "status" in details ? details.status : undefined;
-	const status = isError
-		? "failed"
-		: typeof rawStatus === "string" && rawStatus
-			? sanitizeTerminalLabel(rawStatus.replace(/[-_]/gu, " "))
-			: result
-				? "done"
-				: "pending";
+	const answers =
+		details &&
+		typeof details === "object" &&
+		"answers" in details &&
+		typeof details.answers === "object" &&
+		details.answers !== null
+			? details.answers
+			: undefined;
+	const hasAnswer =
+		answers !== undefined &&
+		Object.values(answers).some((answer) => {
+			if (typeof answer === "string") return answer.length > 0;
+			if (typeof answer !== "object" || answer === null) return false;
+			if ("answers" in answer && Array.isArray(answer.answers) && answer.answers.length > 0) return true;
+			return "selected" in answer && Array.isArray(answer.selected) && answer.selected.length > 0;
+		});
+	const partialCancellation =
+		(rawStatus === "cancelled" || rawStatus === "canceled") &&
+		hasAnswer &&
+		result?.content.some(
+			(part) => part.type === "text" && part.text.split(/\r?\n/u).some((line) => isCancelledWithAnswersLine(line)),
+		);
+	const answered = rawStatus === "answered" || rawStatus === "comment-submitted" || partialCancellation === true;
+	const shortTitle = firstQuestionTitle(args);
 	const words = expanded && result ? toolResultUserWords(result) : [];
 	const lines =
 		expanded && result
@@ -77,8 +115,10 @@ export function questionDensityCard(
 	return {
 		format: "structured",
 		kind: "question",
-		heading: { details: [status] },
-		statusGlyph: isError ? "✗" : status === "cancelled" ? "×" : "?",
+		heading: {
+			details: [!isError && answered ? "answered" : "unanswered", ...(shortTitle ? [shortTitle] : [])],
+		},
+		statusGlyph: questionGlyph(details, isError),
 		body: lines.length > 0 ? [{ type: "text", lines }] : [],
 		sections: [],
 	};

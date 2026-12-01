@@ -56,8 +56,8 @@ function rendered(chat: Component, renderWidth = width): string[] {
 	return chat.render(renderWidth).map(stripTerminalSequences);
 }
 
-function clickRow(chat: ExplorationTranscriptContainer, y: number, x = 6): void {
-	const height = rendered(chat).length;
+function clickRow(chat: ExplorationTranscriptContainer, y: number, x = 6, renderWidth = width): void {
+	const height = rendered(chat, renderWidth).length;
 	const press: TuiMouseEvent = {
 		type: "press",
 		button: "left",
@@ -65,7 +65,7 @@ function clickRow(chat: ExplorationTranscriptContainer, y: number, x = 6): void 
 		y,
 		screenX: x,
 		screenY: y,
-		width,
+		width: renderWidth,
 		height,
 		shift: false,
 		alt: false,
@@ -154,6 +154,44 @@ describe.each(densities)("dense native search runs in %s", (density) => {
 			expect(parent).toBeGreaterThanOrEqual(0);
 			clickRow(surface.chat, parent, 1);
 			expect(rendered(surface.chat).join("\n")).toContain("result-last-private-query-3");
+		} finally {
+			surface.cleanup();
+		}
+	});
+
+	it("truncates member headings and lets body text or gutter fold only that member", async () => {
+		const surface = await denseSurface(density);
+		const narrow = 52;
+		try {
+			invoke(surface.mode, "renderSessionItems", [
+				searchMessage(
+					{ status: "completed", query: "first", sourceCount: 1 },
+					{ status: "completed", query: "long-search-" + "word ".repeat(20), sourceCount: 1 },
+				),
+			]);
+			const rows = () => rendered(surface.chat, narrow);
+			const click = (pattern: RegExp, x: number) => {
+				const y = rows().findIndex((line) => pattern.test(line));
+				expect(y).toBeGreaterThanOrEqual(0);
+				clickRow(surface.chat, y, x, narrow);
+			};
+			click(/╶─.*search/u, 1);
+			const open = rows();
+			expect(open.filter((line) => line.startsWith(" ├─"))).toEqual([
+				expect.stringMatching(/search.*long-search-.*…\s*$/u),
+			]);
+			click(/│ status: completed/u, 8);
+			expect(rows().join("\n")).not.toContain("result-first-1");
+			expect(rows().join("\n")).toContain("result-long-search-");
+			click(/│ status: completed/u, 1);
+			expect(rows().join("\n")).not.toContain("result-long-search-");
+			expect(rows().filter((line) => line.startsWith(" ╰─"))).toEqual([
+				expect.stringMatching(/search.*long-search-.*…\s*$/u),
+			]);
+			click(/╰─.*long-search-/u, 1);
+			expect(rows().join("\n")).toContain("result-long-search-");
+			click(/╭─.*first/u, 1);
+			expect(rows().join("\n")).toContain("╶─ ✓ search • 1 source · 1 source");
 		} finally {
 			surface.cleanup();
 		}

@@ -106,8 +106,7 @@ export class PatchDensityCard implements DensityCardSource {
 	}
 
 	toggleDensityMember(index: number): void {
-		// A mixed run uses a summary-only header before its first file.
-		const member = this.groupMembers[this.foldKind === "patched" ? index - 1 : index];
+		const member = this.groupMembers[index];
 		if (!member) return;
 		member.setExpanded(!member.memberExpanded);
 		this.localRevision = nextRenderRevision();
@@ -123,6 +122,13 @@ export class PatchDensityCard implements DensityCardSource {
 		if (this.mode !== "group") return this.singleView;
 		const [first] = this.ownerViews;
 		if (!first) return undefined;
+		if (options.expanded) {
+			return densityNestView(
+				first.view,
+				this.ownerViews.slice(1).map(({ view }) => view),
+				(index) => this.groupMembers[index].memberExpanded,
+			);
+		}
 		const kind = this.foldKind;
 		const uniqueLabels = denseReadPathLabels(
 			this.ownerViews.map(({ path }) => ({ path: path.split(" → ").at(-1) ?? path })),
@@ -143,20 +149,6 @@ export class PatchDensityCard implements DensityCardSource {
 			body: [],
 			sections: [],
 		};
-		if (options.expanded) {
-			if (kind === "patched") {
-				return densityNestView(
-					summary,
-					this.ownerViews.map(({ view }) => view),
-					(index) => this.groupMembers[index - 1].memberExpanded,
-				);
-			}
-			return densityNestView(
-				{ ...first.view, status: "done" },
-				this.ownerViews.slice(1).map(({ view }) => view),
-				(index) => this.groupMembers[index].memberExpanded,
-			);
-		}
 		return summary;
 	}
 
