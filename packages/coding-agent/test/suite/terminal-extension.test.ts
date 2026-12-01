@@ -392,7 +392,8 @@ describe("terminal builtin extension — bash_output robustness", () => {
 		expect(denseBashPoll(missing, { bash_id: "bash_999" })).toBeUndefined();
 
 		const longSession = await start("sleep 0.5; printf '%060000d' 0; sleep 30");
-		await waitForOutput(longSession.bashId, "0000000000");
+		// A PTY can deliver the write in multiple chunks; the first chunk need not reach the display cap.
+		await waitForOutput(longSession.bashId, "0".repeat(50 * 1024 + 1));
 		const truncated = await output.execute("call-truncated-poll", { bash_id: longSession.bashId });
 		const truncatedFacts = denseBashPoll(truncated, { bash_id: longSession.bashId });
 		expect(truncatedFacts?.notices).toContain("output truncated");
