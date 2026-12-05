@@ -2,13 +2,6 @@ import { readFileSync, realpathSync } from "node:fs";
 import { dirname, isAbsolute, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export interface TestRunnerRequest {
-	readonly runner: "vitest";
-	readonly args: readonly string[];
-	readonly launcher?: "direct" | "bun-script";
-	readonly cwd?: string;
-}
-
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../../../../../../../");
 const runTestsPath = resolve(repositoryRoot, "scripts/run-tests.mjs");
 const simpleArg = /^[A-Za-z0-9_./:@%+=,-]+$/;
@@ -16,14 +9,10 @@ const simpleArg = /^[A-Za-z0-9_./:@%+=,-]+$/;
 /**
  * Recognize only unquoted, whitespace-separated Vitest commands with no shell syntax.
  */
-export function classifyTestRunnerCommand(command: string, cwd: string): TestRunnerRequest | undefined {
-	if (/[\u0000-\u001f\u007f]/.test(command)) return undefined;
-	const tokens = command.trim().split(/ +/);
-	if (tokens.length === 0 || tokens.some((token) => !simpleArg.test(token))) return undefined;
-
+export function recognizeVitestCommand(tokens: readonly string[], cwd: string) {
 	if (tokens[0] === "vitest") {
 		if (tokens[1] !== "run" && tokens[1] !== "--run") return undefined;
-		return { runner: "vitest", args: tokens.slice(2) };
+		return { args: tokens.slice(2) };
 	}
 
 	if (tokens[0] !== "bun" || tokens[1] !== "run") return undefined;
@@ -40,9 +29,8 @@ export function classifyTestRunnerCommand(command: string, cwd: string): TestRun
 	if (tokens[index] === "--") index += 1;
 	if (verifyBunTestScript(packageCwd) === undefined) return undefined;
 	return {
-		runner: "vitest",
 		args: tokens.slice(index),
-		launcher: "bun-script",
+		launcher: "bun-script" as const,
 		cwd: packageCwd,
 	};
 }

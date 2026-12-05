@@ -36,8 +36,7 @@ import {
 } from "./monitor-schema.ts";
 import { renderMonitorCall } from "./render.ts";
 import { type PreparedTestRun, spawnCommandSession } from "./spawn.ts";
-import { prepareTestRun } from "./test-runner.ts";
-import { classifyTestRunnerCommand } from "./test-runner-contract.ts";
+import { classifyTestRunnerCommand, prepareTestRun, testRunnerTitle } from "./test-runner.ts";
 
 export {
 	bindTerminalManifestWriter,
@@ -68,12 +67,12 @@ async function createMonitor(
 	// Durability needs an absolute directory: a restore runs in a different process whose
 	// process cwd is unrelated, so the spec must carry the resolved path the spawn used.
 	const cwd = resolve(execCtx?.cwd ?? ctx.cwd);
-	const test =
-		input.test_runner ??
-		(input.command !== undefined && input.persistent !== true && input.human_input !== true
+	const recognized =
+		input.command !== undefined && input.persistent !== true && input.human_input !== true
 			? classifyTestRunnerCommand(input.command, cwd)
-			: undefined);
-	const command = input.command ?? "vitest run";
+			: undefined;
+	const test = input.test_runner ?? recognized;
+	const command = input.command ?? (test === undefined ? "" : testRunnerTitle(test.runner));
 	const timeoutMs = input.persistent ? undefined : resolveTimeoutMs(input.timeout_ms);
 	const deadlineMs = timeoutMs === undefined ? null : Date.now() + timeoutMs;
 	// The stable id is allocated BEFORE the spawn so the command can see it in its environment.
@@ -84,17 +83,24 @@ async function createMonitor(
 		envOverrides[MONITOR_ENV_STATE_DIR] = await ensureMonitorStateDir(terminalDir, monitorId);
 	}
 	const sessionId = manifestSessionKey(ctx);
-	const testCwd = test?.cwd === undefined ? cwd : resolve(cwd, test.cwd);
+	let testCwd = cwd;
 	let testRun: PreparedTestRun | undefined;
+	if (test !== undefined) {
+		const candidateCwd = test.cwd === undefined ? cwd : resolve(cwd, test.cwd);
+		try {
+			testRun = await prepareTestRun(test.runner, test.args, candidateCwd, {
+				launcher: test.launcher,
+				cwd: candidateCwd,
+				executable: recognized?.executable,
+			});
+			testCwd = candidateCwd;
+		} catch (error) {
+			if (input.command === undefined) return errorResult(error instanceof Error ? error.message : String(error));
+			// As in Bash, unsupported adapter options leave a shell command runnable.
+		}
+	}
 	let spawned: Awaited<ReturnType<typeof spawnCommandSession>>;
 	try {
-		testRun =
-			test === undefined
-				? undefined
-				: await prepareTestRun(test.runner, test.args, testCwd, {
-						launcher: test.launcher ?? "direct",
-						cwd: testCwd,
-					});
 		spawned = await spawnCommandSession(ctx, {
 			...(sessionId === undefined ? {} : { sessionId }),
 			command,
@@ -106,8 +112,8 @@ async function createMonitor(
 			...(timeoutMs === undefined ? {} : { timeoutMs }),
 		});
 	} catch (error) {
-		if (test === undefined) throw error;
-		testRun?.dispose();
+		if (testRun === undefined) throw error;
+		testRun.dispose();
 		return errorResult(error instanceof Error ? error.message : String(error));
 	}
 	const { id, runtime } = spawned;

@@ -1,5 +1,23 @@
 # Permission System Builtin Extension
 
+## 2026-12-05 - Apply Bash permissions to registered test runners
+
+### What changed
+
+- `packages/coding-agent/src/core/extensions/builtin/permission-system/parsers.ts` uses the registered test runner command when authorizing structured Bash and monitor input; argv still supplies external path checks without shell parsing.
+
+### Why
+
+- Structured pytest requests must honor the same Bash command denials and path restrictions as structured Vitest requests.
+
+### Why an extension could not handle it
+
+- The builtin permission registry owns authorization requests for both terminal tools.
+
+### Expected merge conflict zones
+
+- The shared Bash and monitor permission parser.
+
 ## 2026-11-26 - Keep direct Vitest launches in the bash permission class
 
 ### What changed

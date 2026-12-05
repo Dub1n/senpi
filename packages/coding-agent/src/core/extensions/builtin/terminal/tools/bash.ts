@@ -27,7 +27,7 @@ import { createForegroundDetachGate } from "./foreground-detach.ts";
 import { resolveForegroundWindowSeconds, SLEEP_WAIT_WINDOW_SECONDS } from "./foreground-window.ts";
 import { classifySleepWait, type SleepWaitClassification } from "./sleep-wait.ts";
 import { describeExit, type PreparedTestRun, type SpawnRequest, spawnCommandSession, testSummaryFor } from "./spawn.ts";
-import { prepareTestRun } from "./test-runner.ts";
+import { classifyTestRunnerCommand, prepareTestRun, testRunnerTitle } from "./test-runner.ts";
 import { testRunnerInputSchema } from "./test-runner-input.ts";
 
 export const ptyBashSchema = Type.Object({
@@ -525,32 +525,36 @@ export function createPtyBashTool(ctx: TerminalToolContext) {
 			}
 			const cols = resolveDimension(input.cols, ctx.defaultCols || DEFAULT_COLS);
 			const rows = resolveDimension(input.rows, ctx.defaultRows || DEFAULT_ROWS);
-			const cwd =
-				input.test_runner?.cwd === undefined
-					? execCtx?.cwd
-					: resolve(execCtx?.cwd ?? ctx.cwd, input.test_runner.cwd);
-			if (input.command !== undefined) {
-				const resolved = { ...input, command: input.command };
-				if (input.run_in_background) return runBackground(ctx, resolved, cols, rows, cwd, toolCallId, execCtx);
-				return runForeground(ctx, resolved, cols, rows, signal, cwd, onUpdate, toolCallId, execCtx);
+			const baseCwd = execCtx?.cwd ?? ctx.cwd;
+			const recognized = input.command === undefined ? undefined : classifyTestRunnerCommand(input.command, baseCwd);
+			const test = input.test_runner ?? recognized;
+			let testRun: PreparedTestRun | undefined;
+			let cwd = execCtx?.cwd;
+			if (test !== undefined) {
+				if (signal?.aborted) return errorResult("Command aborted");
+				const testCwd = test.cwd === undefined ? baseCwd : resolve(baseCwd, test.cwd);
+				try {
+					testRun = await prepareTestRun(test.runner, test.args, testCwd, {
+						launcher: test.launcher,
+						cwd: testCwd,
+						executable: recognized?.executable,
+					});
+					cwd = testCwd;
+				} catch (error) {
+					if (input.command === undefined)
+						return errorResult(error instanceof Error ? error.message : String(error));
+					// A shell command remains runnable if the adapter cannot instrument it.
+				}
+				if (signal?.aborted) {
+					testRun?.dispose();
+					return errorResult("Command aborted");
+				}
 			}
-			if (signal?.aborted) return errorResult("Command aborted");
-			const test = input.test_runner;
-			if (test === undefined) return errorResult("Specify exactly one of command or test_runner.");
-			let testRun: PreparedTestRun;
-			try {
-				testRun = await prepareTestRun(test.runner, test.args, cwd ?? ctx.cwd, {
-					launcher: test.launcher ?? "direct",
-					...(cwd === undefined ? {} : { cwd }),
-				});
-			} catch (error) {
-				return errorResult(error instanceof Error ? error.message : String(error));
-			}
-			if (signal?.aborted) {
-				testRun.dispose();
-				return errorResult("Command aborted");
-			}
-			const resolved = { ...input, command: `${test.runner} run`, testRun };
+			const resolved = {
+				...input,
+				command: input.command ?? (test === undefined ? "" : testRunnerTitle(test.runner)),
+				...(testRun === undefined ? {} : { testRun }),
+			};
 			if (input.run_in_background) return runBackground(ctx, resolved, cols, rows, cwd, toolCallId, execCtx);
 			return runForeground(ctx, resolved, cols, rows, signal, cwd, onUpdate, toolCallId, execCtx);
 		},

@@ -68,6 +68,9 @@ it.each(["bash", "monitor"])("honors explicit runner and wrapper denials on %s",
 	const wrapped = { test_runner: { ...input.test_runner, launcher: "bun-script" } };
 	expect(await decide("full-access", wrapped, { tool, config: { bash: { "bun *": "deny" } } })).toBe("deny");
 	expect(await decide("full-access", wrapped, { tool, config: { bash: { vitest: "deny" } } })).toBe("deny");
+	const pytest = { test_runner: { runner: "pytest", args: ["-k", "alpha or beta"] } };
+	expect(await decide("full-access", pytest, { tool })).toBe("allow");
+	expect(await decide("full-access", pytest, { tool, config: { bash: { pytest: "deny" } } })).toBe("deny");
 });
 
 const always = (...prefixes: string[]): Rule[] =>

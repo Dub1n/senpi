@@ -1,4 +1,5 @@
 import { link, mkdtemp, open, rename, rm, stat, symlink, utimes, writeFile } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
 import { vi } from "vitest";
 
 const fsState = vi.hoisted(() => ({
@@ -6,6 +7,7 @@ const fsState = vi.hoisted(() => ({
 	openStarted: undefined as (() => void) | undefined,
 	onOpen: undefined as (() => Promise<void>) | undefined,
 }));
+const pytestAvailable = spawnSync("pytest", ["--version"], { timeout: 5000, stdio: "ignore" }).status === 0;
 vi.mock("node:fs/promises", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("node:fs/promises")>();
 	return {
@@ -163,6 +165,50 @@ describe("terminal monitor tool", () => {
 					view: "screen",
 				});
 				expect(output.details).toMatchObject({ testSummary });
+			} finally {
+				await rm(project, { recursive: true, force: true });
+			}
+		},
+	);
+
+	it.skipIf(!pytestAvailable)(
+		"attributes pytest command counts on Bash and monitor without reading stdout",
+		async () => {
+			const project = await mkdtemp(join(tmpdir(), "terminal-pytest-launch-"));
+			const testSummary = { version: 1, runner: "pytest", passed: 1, failed: 1, skipped: 1 };
+			try {
+				await writeFile(
+					join(project, "test_contract.py"),
+					"import pytest\n\ndef test_pass(): pass\n\ndef test_fail(): assert False\n\n@pytest.mark.skip\ndef test_skip(): pass\n",
+				);
+				const projectContext = { ...ctx, cwd: project };
+				const bash = createPtyBashTool(projectContext);
+				const command = "pytest -q test_contract.py";
+				const result = await bash.execute("pytest-bash", { command });
+				expect(result.isError).toBe(true);
+				expect(result.details).toMatchObject({ testSummary });
+
+				const ended = sink.waitFor((event) => event.type === "summary", "pytest completion");
+				const monitor = await createMonitorTool(projectContext).execute("pytest-monitor", {
+					description: "pytest",
+					command,
+				});
+				expect(monitor.isError).not.toBe(true);
+				const id = monitor.details?.bash_id;
+				if (typeof id !== "string") throw new TypeError("Expected a monitor runtime id");
+				const summary = summaryEvent(await ended);
+				// The persisted completion card correlates its summary with a Bash session ID.
+				expect(id).toMatch(/^bash_\d+$/);
+				expect(summary).toMatchObject({ id, testSummary });
+				const output = await createBashOutputTool(projectContext).execute("pytest-screen", {
+					bash_id: id,
+					view: "screen",
+				});
+				expect(output.details).toMatchObject({ testSummary });
+
+				const ordinary = await bash.execute("pytest-shell", { command: `${command}; true` });
+				expect(ordinary.isError).not.toBe(true);
+				expect(ordinary.details).not.toHaveProperty("testSummary");
 			} finally {
 				await rm(project, { recursive: true, force: true });
 			}

@@ -4,8 +4,10 @@ import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { classifyTestRunnerCommand } from "../../src/core/extensions/builtin/terminal/tools/test-runner-contract.ts";
-import { prepareTestRun } from "../../src/core/extensions/builtin/terminal/tools/test-runner.ts";
+import {
+	classifyTestRunnerCommand,
+	prepareTestRun,
+} from "../../src/core/extensions/builtin/terminal/tools/test-runner.ts";
 
 const packageRoot = fileURLToPath(new URL("../..", import.meta.url));
 const repositoryRoot = resolve(packageRoot, "../..");
@@ -38,7 +40,7 @@ async function runVitest(
 	config: string,
 	exitOverride?: {
 		readonly exitCode: number | null;
-		readonly signal: unknown;
+		readonly signal: string | null;
 		readonly cancelled: boolean;
 		readonly timedOut: boolean;
 	},
@@ -110,7 +112,13 @@ describe("local Vitest test-runner adapter", () => {
 				undefined,
 				"bun-script",
 			);
-			expect(summary).toEqual({ version: 1, runner: "vitest", passed: 1, failed: 1, skipped: 0 });
+			expect(summary, `${child.stdout}\n${child.stderr}`).toEqual({
+				version: 1,
+				runner: "vitest",
+				passed: 1,
+				failed: 1,
+				skipped: 0,
+			});
 			expect(`${child.stdout}\n${child.stderr}`).toContain("Test Files");
 			expect(existsSync(project.reporterMarker)).toBe(true);
 			prepared.dispose();
@@ -148,7 +156,13 @@ describe("local Vitest test-runner adapter", () => {
 		const project = createProject(`import { expect, it } from "vitest"; it("passes", () => expect(2 + 2).toBe(4));`);
 		try {
 			const { child, prepared, summary } = await runVitest(project.directory, project.config);
-			expect(summary).toEqual({ version: 1, runner: "vitest", passed: 1, failed: 0, skipped: 0 });
+			expect(summary, `${child.stdout}\n${child.stderr}`).toEqual({
+				version: 1,
+				runner: "vitest",
+				passed: 1,
+				failed: 0,
+				skipped: 0,
+			});
 			expect(`${child.stdout}\n${child.stderr}`).toContain("Test Files");
 			expect(`${child.stdout}\n${child.stderr}`).not.toContain("senpi-vitest-run");
 			expect(existsSync(project.reporterMarker)).toBe(true);
@@ -320,5 +334,30 @@ describe("local Vitest test-runner adapter", () => {
 		} finally {
 			rmSync(project.directory, { recursive: true, force: true });
 		}
+	});
+});
+
+describe("shared test runner command recognition", () => {
+	it.each([
+		"pytest -q tests/test_api.py::test_ok",
+		"python -m pytest -q tests/test_api.py::test_ok",
+		"python3 -m pytest -q tests/test_api.py::test_ok",
+	])("recognizes %s without a shell", (command) => {
+		expect(classifyTestRunnerCommand(command, packageRoot)).toMatchObject({
+			runner: "pytest",
+			args: ["-q", "tests/test_api.py::test_ok"],
+		});
+	});
+
+	it.each([
+		"pytest -q | tee results.txt",
+		"pytest -q; true",
+		"PYTEST_ADDOPTS=-q pytest",
+		"python3 -m pytest tests/*.py",
+		"python3 -m pytest tests/$TARGET",
+		"pytest -k 'one or two'",
+		"pytest\ntrue",
+	])("preserves %s as an ordinary shell command", (command) => {
+		expect(classifyTestRunnerCommand(command, packageRoot)).toBeUndefined();
 	});
 });

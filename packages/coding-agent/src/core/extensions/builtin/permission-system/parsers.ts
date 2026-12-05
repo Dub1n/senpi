@@ -16,6 +16,7 @@ import {
 } from "../permission-system/external-dir.ts";
 import type { Request } from "../permission-system/types.ts";
 import { setApprovedMonitorParent } from "../terminal/monitor-permission.ts";
+import { isTestRunner, testRunnerPermissionCommand } from "../terminal/tools/test-runner.ts";
 import { urlOriginAlias, widerAlwaysScope } from "./always-scope.ts";
 import { parseReadPermission } from "./read-permission.ts";
 
@@ -333,7 +334,7 @@ export function createBuiltinParserRegistry(): ParserRegistry {
 			test !== null &&
 			typeof test === "object" &&
 			"runner" in test &&
-			test.runner === "vitest" &&
+			isTestRunner(test.runner) &&
 			"args" in test &&
 			Array.isArray(test.args) &&
 			test.args.every((arg): arg is string => typeof arg === "string")
@@ -346,8 +347,7 @@ export function createBuiltinParserRegistry(): ParserRegistry {
 				.filter((arg) => arg.includes("/") || arg.includes("\\") || arg.startsWith("~"))
 				.map((arg) => (arg.startsWith("~") ? arg : resolve(effectiveCwd, arg)));
 			if (testCwd !== undefined) paths.push(effectiveCwd);
-			const commands =
-				"launcher" in test && test.launcher === "bun-script" ? "bun run test; vitest run" : "vitest run";
+			const commands = testRunnerPermissionCommand(test.runner, "launcher" in test ? test.launcher : undefined);
 			return withExternalDirectoryRequests(bashCommandRequests(commands), paths, cwd, "file", rawTarget);
 		}
 		return parseBashLikePermission("command")(toolName, input, cwd);

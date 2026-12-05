@@ -1,3 +1,23 @@
+## 2026-12-05 - Share test runner recognition and add pytest
+
+### What changed
+
+- `packages/coding-agent/src/core/extensions/builtin/terminal/tools/bash.ts` and `packages/coding-agent/src/core/extensions/builtin/terminal/tools/monitor.ts` recognize the same shell-free command forms and retain explicit `test_runner` inputs.
+- `packages/coding-agent/src/core/extensions/builtin/terminal/tools/test-runner.ts` and `packages/coding-agent/src/core/extensions/builtin/terminal/tools/test-runner-input.ts` derive dispatch and supported runner names from one registry. Vitest and pytest own their launch and receipt behavior separately while returning the existing test summary shape.
+- `packages/coding-agent/src/core/extensions/builtin/terminal/tools/spawn.ts` preserves the Bash session ID for a test adapter even when it launches an interpreter directly.
+
+### Why
+
+- A test runner should supply one verified result to Bash, `bash_output`, and one-shot monitor, without scraping output or requiring per-surface changes.
+
+### Why an extension could not handle it
+
+- The terminal builtin owns the PTY spawn, exit, and result attribution, including the monitor completion event.
+
+### Expected merge conflict zones
+
+- Structured test runner inputs and shared terminal command preparation.
+
 ## 2026-11-27 - Carry attributed test outcomes through command monitors
 
 ### What changed

@@ -5739,6 +5739,14 @@
 			"class": "constant",
 			"reason": "schema built once at load; never written after load"
 		},
+		"packages/coding-agent/src/core/extensions/builtin/terminal/tools/test-runner.ts#adapters": {
+			"class": "constant",
+			"reason": "runner descriptors defined at load and never written"
+		},
+		"packages/coding-agent/src/core/extensions/builtin/terminal/tools/test-runner.ts#testRunnerNames": {
+			"class": "constant",
+			"reason": "runner names derived from the immutable registry at load"
+		},
 		"packages/coding-agent/src/core/extensions/builtin/todotools/commands.ts#USAGE": {
 			"class": "constant",
 			"reason": "value derived from constants at load; never written after load"

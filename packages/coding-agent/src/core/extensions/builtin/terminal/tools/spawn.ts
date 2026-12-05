@@ -7,6 +7,7 @@ import type { TestSummary } from "./test-summary.ts";
 export interface PreparedTestRun {
 	readonly command: string;
 	readonly args: readonly string[];
+	environment?(env: Readonly<Record<string, string | undefined>>): Readonly<Record<string, string | undefined>>;
 	finish(exit: TerminalExitView["exitResult"]): TestSummary | undefined;
 	dispose(): void;
 }
@@ -43,11 +44,13 @@ export async function spawnCommandSession(
 	if (executable === undefined) throw new Error("Terminal executable could not be resolved.");
 
 	const launch = ctx.launchBarrier?.wrap(executable.command, executable.args) ?? executable;
-	const created = await ctx.manager.create(executable.command, {
+	const env = { ...ctx.getEnv(), ...request.envOverrides };
+	// Test adapters change the executable, not the Bash session identity used by terminal cards.
+	const created = await ctx.manager.create(request.testRun === undefined ? executable.command : "bash", {
 		command: launch.command,
 		args: [...launch.args],
 		cwd: request.cwd ?? ctx.cwd,
-		env: { ...ctx.getEnv(), ...request.envOverrides } as Record<string, string | undefined>,
+		env: request.testRun?.environment?.(env) ?? env,
 		cols: request.cols,
 		rows: request.rows,
 		timeoutMs: request.timeoutMs,
