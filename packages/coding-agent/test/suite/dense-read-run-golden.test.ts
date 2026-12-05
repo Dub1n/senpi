@@ -6,7 +6,8 @@ import { registerReadClassifier } from "../../src/core/tools/read-classifiers.ts
 import { readRenderers } from "../../src/core/tools/renderers/read.ts";
 import { ExplorationTranscriptContainer } from "../../src/modes/interactive/components/exploration-transcript-container.ts";
 import { ToolExecutionImages } from "../../src/modes/interactive/components/tool-execution-images.ts";
-import { initTheme, theme } from "../../src/modes/interactive/theme/theme.ts";
+import { initTheme, loadThemeFromPath, setThemeInstance, theme } from "../../src/modes/interactive/theme/theme.ts";
+import { fileURLToPath } from "node:url";
 import { loadAllHighlightLanguages } from "../../src/utils/syntax-highlight.ts";
 import { explorationSurface, invoke, runTool } from "./exploration-surface-harness.ts";
 import { runReadImage, TINY_PNG_BASE64, withImageProtocol } from "./read-image-fixtures.ts";
@@ -34,12 +35,20 @@ async function foregroundAt(lines: readonly string[], text: string) {
 	const row = plain.findIndex((line) => line.includes(text));
 	const column = plain[row]?.indexOf(text) ?? -1;
 	if (row < 0 || column < 0) throw new TypeError(`Missing rendered text: ${text}`);
+	const cell = await renderedCellAt(lines, row, column);
+	return cell.foreground;
+}
+
+async function renderedCellAt(lines: readonly string[], row: number, column: number) {
 	const terminal = new xterm.Terminal({ cols: width + 1, rows: lines.length, allowProposedApi: true });
 	try {
 		await new Promise<void>((resolve) => terminal.write(lines.join("\x1b[0m\r\n"), resolve));
 		const cell = terminal.buffer.active.getLine(row)?.getCell(column);
 		if (!cell) throw new TypeError(`Missing terminal cell ${row},${column}`);
-		return { colorMode: cell.getFgColorMode(), color: cell.getFgColor(), dim: cell.isDim() };
+		return {
+			foreground: { colorMode: cell.getFgColorMode(), color: cell.getFgColor(), dim: cell.isDim() },
+			background: { colorMode: cell.getBgColorMode(), color: cell.getBgColor(), default: cell.isBgDefault() },
+		};
 	} finally {
 		terminal.dispose();
 	}
@@ -159,6 +168,12 @@ describe("dense consecutive read projection", () => {
 			const restoreCapabilities = withImageProtocol("kitty");
 			const surface = await fixture(density);
 			try {
+				setThemeInstance(
+					loadThemeFromPath(
+						fileURLToPath(new URL("../../src/modes/interactive/theme/dark.json", import.meta.url)),
+						"truecolor",
+					),
+				);
 				await runReadImage(surface, { id: "image", path: "screenshots/a.png" });
 				invoke(surface.mode, "setToolsExpanded", true);
 
@@ -170,6 +185,11 @@ describe("dense consecutive read projection", () => {
 				const imageLines = lines.filter(isImageLine);
 				expect(imageLines.length).toBeGreaterThan(0);
 				expect(imageLines.every((line) => stripTerminalSequences(line).startsWith(" │ "))).toBe(true);
+				const placementRow = lines.findIndex(isImageLine);
+				const headingRow = lines.findIndex((line) => stripTerminalSequences(line).includes("╭─ ✓ viewed"));
+				const headingCell = await renderedCellAt(lines, headingRow, 8);
+				expect(headingCell.background.default).toBe(false);
+				expect((await renderedCellAt(lines, placementRow, 8)).background).toEqual(headingCell.background);
 				expect(await foregroundAt(lines, "screenshots/a.png")).toEqual(await foregroundAt(lines, "•"));
 				expect(await foregroundAt(lines, "screenshots/a.png")).not.toEqual(await foregroundAt(lines, "viewed"));
 			} finally {

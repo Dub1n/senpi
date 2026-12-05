@@ -1,3 +1,21 @@
+## 2026-12-05 - Paint the dense Read image placement row
+
+### What changed
+
+- `packages/coding-agent/src/modes/interactive/components/tool-density-row.ts` paints the card background before emitting the framed Read image placement at its original column.
+
+### Why
+
+- The graphics-only row was the only row in the expanded frame left without the card background.
+
+### Why an extension could not handle it
+
+- The transcript frame owns the padding and placement column, independently of tool content.
+
+### Expected merge conflict zones
+
+- Structured card body framing.
+
 ## 2026-12-05 - Give dense MCP calls their own presentation
 
 ### What changed

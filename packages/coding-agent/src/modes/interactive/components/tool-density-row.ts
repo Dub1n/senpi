@@ -275,20 +275,20 @@ export class ToolDensityRow implements Component {
 		const members: { start: number; end: number; member: number }[] = [];
 		const livePreview = "summarySnapshot" in this.card && this.card.summarySnapshot.pending;
 		const frameImages = "summarySnapshot" in this.card && this.card.summarySnapshot.stockReadImage;
+		const paintBodyRow = (line: string) =>
+			applyBackgroundToLine(line, width, paint, this.grouped ? "replace" : "fill");
 		const appendContent = (prefix: string, content: readonly string[], frameImageLines = false): void => {
 			const skipped = livePreview && !content.some(isImageLine) ? Math.max(0, content.length - livePreviewLines) : 0;
 			if (skipped) frame.push(...renderLabel(prefix, theme.fg("muted", `… ${skipped} earlier lines`)));
 			const offset = frame.length;
 			frame.push(
-				...content
-					.slice(skipped)
-					.map((line) =>
-						isImageLine(line)
-							? frameImageLines
-								? prefix + line
-								: line
-							: applyBackgroundToLine(prefix + line, width, paint, this.grouped ? "replace" : "fill"),
-					),
+				...content.slice(skipped).map((line) => {
+					if (!isImageLine(line)) return paintBodyRow(prefix + line);
+					if (!frameImageLines) return line;
+					if (visibleWidth(line) > 0) return paintBodyRow(prefix + line);
+					// Paint before placement: writing padding over a placed image can erase its cells.
+					return `${paintBodyRow(prefix)}\x1b[${visibleWidth(prefix) + 1}G${line}`;
+				}),
 			);
 			const sources = getLineSources(content);
 			if (sources) {

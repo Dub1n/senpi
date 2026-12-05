@@ -1,3 +1,21 @@
+## 2026-12-05 - Require an outer-terminal signal for Herdr image detection
+
+### What changed
+
+- `packages/tui/src/terminal-image.ts` only uses Herdr's Kitty probe when a separate host signal suggests that the attached terminal can render Kitty images. Explicit image settings keep precedence.
+
+### Why
+
+- A pane can acknowledge a graphics query even when its outer terminal displays none of the image. Unknown hosts should get the compact text fallback, not blank image rows.
+
+### Why an extension could not handle it
+
+- The terminal renderer owns graphics capability detection and decides whether to reserve image rows.
+
+### Expected merge conflict zones
+
+- Multiplexer capability detection.
+
 ## 2026-12-05 - Identify MCP tool cards
 
 ### What changed

@@ -1,12 +1,9 @@
 /**
  * herdr Kitty-graphics probe (#3698).
  *
- * herdr panes set TERM_PROGRAM=herdr / HERDR_ENV=1, which matches no known
- * terminal, so env-only detection reports no image support and tool images
- * fall back to `[image: <mime>]` placeholders. Under herdr the only truthful
- * answer comes from asking the terminal chain itself: send a Kitty graphics
- * query, enable kitty only on an OK reply, and keep the placeholder when the
- * probe fails or times out.
+ * Herdr's pane emulator can answer Kitty queries without the attached client
+ * displaying graphics. Only probe after a separate host signal, and retain
+ * the text fallback on unknown hosts, negative replies, or timeout.
  */
 
 import assert from "node:assert";
@@ -73,6 +70,7 @@ const herdrEnv = {
 	TERM: "xterm-256color",
 	COLORTERM: "truecolor",
 } as const;
+const herdrKittyEnv = { ...herdrEnv, KITTY_WINDOW_ID: "1" } as const;
 
 function resetProbeLatch(): void {
 	setProbedImageProtocol(undefined);
@@ -82,8 +80,8 @@ function resetProbeLatch(): void {
 describe("herdr detection (#3698)", () => {
 	afterEach(resetProbeLatch);
 
-	it("asks for a Kitty graphics probe under herdr panes instead of guessing from env", () => {
-		withEnv({ ...herdrEnv }, () => {
+	it("probes a Herdr pane with a compatible outer-terminal signal", () => {
+		withEnv({ ...herdrKittyEnv }, () => {
 			const caps = detectCapabilities();
 			assert.strictEqual(caps.images, null);
 			assert.strictEqual(caps.imageProbe, "kitty");
@@ -92,30 +90,32 @@ describe("herdr detection (#3698)", () => {
 		});
 	});
 
-	it("keeps the herdr probe for a herdr pane started from a VS Code terminal (#2826)", () => {
+	it("keeps images off for a Herdr pane with only an inherited VS Code marker", () => {
 		withEnv({ ...herdrEnv, VSCODE_IPC_HOOK_CLI: "/run/user/1000/vscode-ipc-1.sock" }, () => {
 			const caps = detectCapabilities();
-			assert.strictEqual(caps.imageProbe, "kitty");
+			assert.strictEqual(caps.images, null);
+			assert.strictEqual(caps.imageProbe, undefined);
 			assert.strictEqual(caps.hyperlinks, false);
 		});
 	});
 
-	it("keeps the herdr probe when only HERDR_ENV and the inherited VS Code marker are set (#2826)", () => {
+	it("does not mistake an inherited VS Code marker for the Herdr host (#2826)", () => {
 		withEnv(
 			{ HERDR_ENV: "1", TERM: "xterm-256color", VSCODE_IPC_HOOK_CLI: "/run/user/1000/vscode-ipc-1.sock" },
 			() => {
 				const caps = detectCapabilities();
-				assert.strictEqual(caps.imageProbe, "kitty");
+				assert.strictEqual(caps.images, null);
+				assert.strictEqual(caps.imageProbe, undefined);
 				assert.strictEqual(caps.hyperlinks, false);
 			},
 		);
 	});
 
-	it("recognizes herdr via HERDR_ENV alone", () => {
+	it("recognizes an unknown Herdr host via HERDR_ENV alone", () => {
 		withEnv({ HERDR_ENV: "1", TERM: "xterm-256color" }, () => {
 			const caps = detectCapabilities();
 			assert.strictEqual(caps.images, null);
-			assert.strictEqual(caps.imageProbe, "kitty");
+			assert.strictEqual(caps.imageProbe, undefined);
 		});
 	});
 
@@ -136,7 +136,7 @@ describe("herdr detection (#3698)", () => {
 	});
 
 	it("records the probe result in a latch that survives capability cache resets", () => {
-		withEnv({ ...herdrEnv }, () => {
+		withEnv({ ...herdrKittyEnv }, () => {
 			setProbedImageProtocol("kitty");
 			let caps = detectCapabilities();
 			assert.strictEqual(caps.images, "kitty");
@@ -149,11 +149,18 @@ describe("herdr detection (#3698)", () => {
 	});
 
 	it("a failed probe keeps the placeholder and stops re-probing", () => {
-		withEnv({ ...herdrEnv }, () => {
+		withEnv({ ...herdrKittyEnv }, () => {
 			setProbedImageProtocol(null);
 			const caps = detectCapabilities();
 			assert.strictEqual(caps.images, null);
 			assert.strictEqual(caps.imageProbe, undefined);
+		});
+	});
+
+	it("does not retain an acknowledged Kitty session as graphics support for an unknown Herdr host", () => {
+		withEnv(herdrEnv, () => {
+			setProbedImageProtocol("kitty");
+			assert.strictEqual(getCapabilities().images, null);
 		});
 	});
 
@@ -304,8 +311,8 @@ describe("TuiMainScreen herdr probe wiring (#3698)", () => {
 		resetProbeLatch();
 	});
 
-	function setupHerdr(): { terminal: ProbeTestTerminal; tui: TUI } {
-		Object.assign(process.env, herdrEnv);
+	function setupHerdr(environment: NodeJS.ProcessEnv = herdrKittyEnv): { terminal: ProbeTestTerminal; tui: TUI } {
+		Object.assign(process.env, environment);
 		resetProbeLatch();
 		const terminal = new ProbeTestTerminal();
 		const tui: TUI = new TuiMainScreen(terminal);
@@ -313,6 +320,16 @@ describe("TuiMainScreen herdr probe wiring (#3698)", () => {
 		tui.start();
 		return { terminal, tui };
 	}
+
+	it("does not ask a Herdr pane with an unknown host to certify graphics", () => {
+		const { terminal, tui } = setupHerdr(herdrEnv);
+		try {
+			assert.equal(findProbeQuery(terminal.writes), undefined);
+			assert.equal(getCapabilities().images, null);
+		} finally {
+			tui.stop();
+		}
+	});
 
 	it("sends the graphics query at start and enables kitty on an OK reply", () => {
 		const { terminal, tui } = setupHerdr();

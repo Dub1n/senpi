@@ -95,6 +95,23 @@ function detectCapabilitiesFromEnvironment(tmuxForwardsHyperlink: () => boolean)
 		return { images: null, trueColor: hasTrueColorHint, hyperlinks: false };
 	}
 
+	if (termProgram === "herdr" || process.env.HERDR_ENV === "1") {
+		// Herdr's pane can answer a Kitty query even when its attached terminal can't draw
+		// images. Only probe when we have a separate indication of a compatible host.
+		const canProbe =
+			!process.env.WT_SESSION &&
+			(Boolean(process.env.KITTY_WINDOW_ID || process.env.GHOSTTY_RESOURCES_DIR) ||
+				(Boolean(process.env.WEZTERM_PANE) &&
+					!isOldWindowsWezTerm(process.env.TERM_PROGRAM_VERSION, process.platform)) ||
+				["xterm-kitty", "xterm-ghostty", "xterm-wezterm"].includes(term));
+		return {
+			images: canProbe ? (probedImageProtocol ?? null) : null,
+			trueColor: hasTrueColorHint,
+			hyperlinks: false,
+			...(canProbe && probedImageProtocol === undefined ? { imageProbe: "kitty" as const } : {}),
+		};
+	}
+
 	if (process.env.KITTY_WINDOW_ID || termProgram === "kitty") {
 		return { images: "kitty", trueColor: true, hyperlinks: true };
 	}
@@ -128,18 +145,6 @@ function detectCapabilitiesFromEnvironment(tmuxForwardsHyperlink: () => boolean)
 
 	if (terminalEmulator === "jetbrains-jediterm") {
 		return { images: null, trueColor: true, hyperlinks: false };
-	}
-
-	// herdr panes: the environment says nothing about the outer terminal's graphics support, and herdr
-	// itself leaks graphics sequences when the outer terminal cannot render them. Detection defers to
-	// the TUI's Kitty graphics probe and latches its answer (senpi #3698).
-	if (termProgram === "herdr" || process.env.HERDR_ENV === "1") {
-		return {
-			images: probedImageProtocol ?? null,
-			trueColor: hasTrueColorHint,
-			hyperlinks: false,
-			...(probedImageProtocol === undefined ? { imageProbe: "kitty" as const } : {}),
-		};
 	}
 
 	// After every other terminal: the VS Code marker is inherited by terminals started from VS Code (#2826).
