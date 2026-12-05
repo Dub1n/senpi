@@ -1,3 +1,21 @@
+## 2026-12-05 - Identify MCP tool cards
+
+### What changed
+
+- `packages/tui/src/density-card.ts` recognizes the MCP semantic card kind.
+
+### Why
+
+- MCP calls use a configurable color and icon without affecting other tool cards.
+
+### Why an extension could not handle it
+
+- The shared card contract carries the semantic role from the tool renderer to the transcript.
+
+### Expected merge conflict zones
+
+- The semantic card kind union.
+
 ## 2026-11-28 - Recognize Handoff cards in dense transcripts
 
 ### What changed

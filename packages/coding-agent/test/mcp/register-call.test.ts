@@ -114,7 +114,14 @@ describe("MCP catalog + registerTool bridge", () => {
 		const errorEvents = harness
 			.eventsOfType("tool_execution_end")
 			.filter((event) => event.toolName === "mcp_fx_iserror_tool");
-		expect(errorEvents).toEqual([expect.objectContaining({ isError: true })]);
+		expect(errorEvents).toEqual([
+			expect.objectContaining({
+				isError: true,
+				result: expect.objectContaining({
+					details: expect.objectContaining({ returnedError: true }),
+				}),
+			}),
+		]);
 	});
 
 	it("converts a huge MCP input schema without dropping supported keywords", async () => {

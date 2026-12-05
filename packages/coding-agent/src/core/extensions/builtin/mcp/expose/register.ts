@@ -1,18 +1,17 @@
 import type { AgentToolResult } from "@earendil-works/pi-agent-core";
 import type { ImageContent, TextContent } from "@earendil-works/pi-ai";
-import { Text } from "@earendil-works/pi-tui";
 import type { Progress } from "@modelcontextprotocol/sdk/types.js";
 import type { TSchema } from "typebox";
-import { redactResolvedReferenceData, redactResolvedReferenceValues } from "../../../../config-reference-redaction.ts";
+import { redactResolvedReferenceData } from "../../../../config-reference-redaction.ts";
 import type { ToolDefinition } from "../../../types.ts";
 import { forgetDispatchApproval } from "../../permission-system/dispatch.ts";
 import { registerDispatchIdentity } from "../../permission-system/dispatch-metadata.ts";
 import type { McpToolCatalogEntry } from "../catalog.ts";
 import type { McpToolResult } from "../tool-contracts.ts";
-import { ToolExecError } from "../errors.ts";
 import { applyMcpOutputGuard } from "../guard/output-guard.ts";
 import type { McpInvocation, McpInvocationError } from "../invocation.ts";
 import { callMcpTool } from "./call.ts";
+import { McpDensityCard, mcpCallCardStatus } from "./density-card.ts";
 import {
 	buildMcpToolNames,
 	convertJsonSchemaToTypeBox,
@@ -28,6 +27,8 @@ export interface McpToolDetails {
 	preview?: string;
 	progress?: Progress;
 	error?: McpInvocationError;
+	/** The server returned a valid MCP result with isError, rather than failing the call. */
+	returnedError?: true;
 }
 
 type McpAgentContent = TextContent | ImageContent;
@@ -84,14 +85,27 @@ function createMcpToolDefinition(entry: McpToolCatalogEntry, name: string): McpT
 				context,
 			});
 		},
-		renderCall(args, theme) {
-			return new Text(theme.fg("toolTitle", theme.bold(`${name} ${previewArgs(args)}`.trim())), 0, 0);
+		renderCall(args, theme, context) {
+			return new McpDensityCard(theme.fg("toolTitle", theme.bold(`${name} ${previewArgs(args)}`.trim())), {
+				tool: entry.tool,
+				server: entry.server,
+				args,
+				status: context.executionStarted ? "running" : "pending",
+				paint: (text) => theme.fg("text", text),
+			});
 		},
-		renderResult(result, options, theme) {
+		renderResult(result, options, theme, context) {
 			const title = options.isPartial
 				? `${name}: running`
 				: `${name}: ${result.details?.preview ?? "(empty result)"}`;
-			return new Text(theme.fg("toolOutput", title), 0, 0);
+			return new McpDensityCard(theme.fg("toolOutput", title), {
+				tool: entry.tool,
+				server: entry.server,
+				args: context.args,
+				content: result.content,
+				status: mcpCallCardStatus(context, result.details),
+				paint: (text) => theme.fg("text", text),
+			});
 		},
 	};
 }
@@ -127,13 +141,7 @@ export async function executeMcpCatalogEntry(
 		}
 		const current = outcome.entry;
 		const mapped = mapMcpToolResult(normalizeCallToolResult(outcome.result));
-		if (!mapped.ok) {
-			throw new ToolExecError(redactResolvedReferenceValues(mapped.error.message), {
-				phase: "call",
-				serverName: entry.server,
-			});
-		}
-		const guarded = await applyMcpOutputGuard(mapped.content, {
+		const guarded = await applyMcpOutputGuard(mapped.ok ? mapped.content : mapped.error.content, {
 			agentDir: current.agentDir,
 			artifacts: current.artifacts,
 			outputGuard: current.outputGuard,
@@ -143,10 +151,11 @@ export async function executeMcpCatalogEntry(
 		return {
 			content,
 			details: redactResolvedReferenceData({
-				preview: previewContent(content),
+				...(mapped.ok ? { preview: previewContent(content) } : { returnedError: true as const }),
 				server: entry.server,
 				tool: entry.tool,
 			}),
+			...(mapped.ok ? {} : { isError: true }),
 		};
 	} finally {
 		if (invocation !== undefined) forgetDispatchApproval(invocation.input);

@@ -1,3 +1,22 @@
+## 2026-12-05 - Render dense MCP calls from protocol results
+
+### What changed
+
+- `packages/coding-agent/src/core/extensions/builtin/mcp/expose/register.ts` preserves a returned MCP `isError` as a model-visible error result with the guarded response content and a separate completion detail. Transport and protocol failures still fail the invocation.
+- `packages/coding-agent/src/core/extensions/builtin/mcp/expose/register.ts` and `packages/coding-agent/src/core/extensions/builtin/mcp/expose/proxy.ts` use the tool and server names for the semantic MCP call heading. `packages/coding-agent/src/core/extensions/builtin/mcp/expose/density-card.ts` keeps the server name in a readable foreground and projects the full input and guarded output into the expanded body, formatting JSON whitespace without rewriting tokens and reserving the indent on wrapped lines.
+
+### Why
+
+- The card no longer swaps its title for a truncated call preview on expansion or mistakes a response from the tool for a failure to invoke it.
+
+### Why an extension could not handle it
+
+- The MCP builtin owns the catalog identity, the connection outcome and the guarded response.
+
+### Expected merge conflict zones
+
+- MCP direct and proxy call renderers and `executeMcpCatalogEntry` result mapping.
+
 ## 2026-11-22 - Render proxy management through structured density cards
 
 ### What changed

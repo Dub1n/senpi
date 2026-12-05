@@ -1,3 +1,21 @@
+## 2026-12-05 - Configure the dense MCP tool icon
+
+### What changed
+
+- `packages/coding-agent/src/core/tool-card-icons.ts` exposes an MCP icon setting separate from the generic tool and shared failure icons.
+
+### Why
+
+- Completed MCP invocations can be recognized independently of other tools.
+
+### Why an extension could not handle it
+
+- The host owns the tool-card icon menu, validation, and shared failure precedence.
+
+### Expected merge conflict zones
+
+- The tool-card icon role list.
+
 ## 2026-11-27 - Persist explicit tool card icon overrides
 
 ### What changed

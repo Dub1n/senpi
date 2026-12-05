@@ -193,7 +193,8 @@ export class ToolExecutionComponent extends Container {
 				? { grouped: optionsOrGrouped, expanded: legacyExpanded }
 				: { grouped: optionsOrGrouped.grouped, expanded: optionsOrGrouped.expanded ?? false };
 		const summary = this.summarySnapshot;
-		if (summary.hasVisibleImages && !summary.stockReadImage) return undefined;
+		const opaqueImages = summary.hasVisibleImages && !summary.stockReadImage;
+		if (opaqueImages && !this.identity.toolName.startsWith("mcp_")) return undefined;
 		const questionView = questionDensityCard(
 			this.identity.toolName,
 			this.result ? { ...this.result, details: this.result.details } : undefined,
@@ -232,11 +233,11 @@ export class ToolExecutionComponent extends Container {
 			view = this.renderer?.renderDensityCard(width, options);
 			if (view !== undefined && !options.expanded) this.invalidate();
 		}
+		if (opaqueImages && view?.kind !== "mcp") return undefined;
 		if (
 			view?.format === "structured" &&
-			view.kind === "viewed" &&
 			options.expanded &&
-			this.summarySnapshot.stockReadImage
+			((view.kind === "viewed" && summary.stockReadImage) || (view.kind === "mcp" && summary.hasVisibleImages))
 		) {
 			view = {
 				...view,

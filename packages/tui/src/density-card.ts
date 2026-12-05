@@ -34,6 +34,7 @@ export type DensityCardKind =
 	| "task"
 	| "task-peek"
 	| "handoff"
+	| "mcp"
 	| "tool"
 	| "search"
 	| "find"

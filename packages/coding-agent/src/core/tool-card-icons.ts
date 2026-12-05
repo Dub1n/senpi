@@ -58,6 +58,7 @@ export const toolCardIconGroups: readonly IconGroup[] = [
 	},
 	single("loop-guard", "Loop guard", "!"),
 	single("ls", "List", "✓"),
+	single("mcp", "MCP", "◇"),
 	single("memory", "Remembered", "●"),
 	single("message", "Message", "✓"),
 	single("outgoing-message", "Outgoing message", "→"),

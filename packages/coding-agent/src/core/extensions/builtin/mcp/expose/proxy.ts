@@ -22,6 +22,7 @@ import { registerDispatchIdentity } from "../../permission-system/dispatch-metad
 import { buildBm25Index } from "../../tool-search/engine/bm25.ts";
 import { deriveMcpRegistrationId } from "../../tool-search/engine/marker.ts";
 import type { McpToolCatalogEntry } from "../catalog.ts";
+import { McpDensityCard, mcpCallCardStatus } from "./density-card.ts";
 import { executeMcpCatalogEntry, type McpToolDetails, mapMcpCatalogNames } from "./register.ts";
 
 const ParamsSchema = Type.Object({
@@ -129,7 +130,15 @@ export function createMcpProxyTool(server: string, entries: readonly McpToolCata
 		renderCall(args, theme, context) {
 			const detail = args.op === "search" ? (args.query ?? "") : (args.tool ?? "");
 			const text = theme.fg("toolTitle", theme.bold(`${name} ${args.op} ${detail}`.trim()));
-			if (args.op !== "search" && args.op !== "describe") return new Text(text, 0, 0);
+			if (args.op === "call") {
+				return new McpDensityCard(text, {
+					tool: args.tool ?? "call",
+					server,
+					args,
+					status: context.executionStarted ? "running" : "pending",
+					paint: (line) => theme.fg("text", line),
+				});
+			}
 			return new ProxyManagementCard(text, {
 				format: "structured",
 				kind: "tool",
@@ -149,7 +158,23 @@ export function createMcpProxyTool(server: string, entries: readonly McpToolCata
 			const title = options.isPartial ? `${name}: running` : `${name}: ${result.details?.preview ?? "done"}`;
 			const text = theme.fg("toolOutput", title);
 			const args = context.args;
-			if (!args || (args.op !== "search" && args.op !== "describe")) return new Text(text, 0, 0);
+			if (!args) return new Text(text, 0, 0);
+			if (args.op === "call") {
+				return new McpDensityCard(text, {
+					tool: args.tool ?? "call",
+					server,
+					args,
+					content: result.content,
+					status: mcpCallCardStatus(
+						{
+							isPartial: context.isPartial,
+							isError: context.isError || result.details?.managementError === true,
+						},
+						result.details,
+					),
+					paint: (line) => theme.fg("text", line),
+				});
+			}
 			const payload = result.content
 				.filter((part) => part.type === "text")
 				.map((part) => part.text)

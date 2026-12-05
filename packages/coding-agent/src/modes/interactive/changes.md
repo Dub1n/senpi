@@ -1,3 +1,22 @@
+## 2026-12-05 - Give dense MCP calls their own presentation
+
+### What changed
+
+- `packages/coding-agent/src/modes/interactive/components/density-card-style.ts` exposes the `mcp` color and paints the tool identity before the server detail.
+- `packages/coding-agent/src/modes/interactive/components/tool-execution.ts` and `packages/coding-agent/src/modes/interactive/components/tool-density-row.ts` keep the semantic card when MCP returns images, using the existing image renderer when supported.
+
+### Why
+
+- MCP tool names should stay recognizable across folding and across response types.
+
+### Why an extension could not handle it
+
+- The transcript host applies color settings, frame layout and capability-specific image rendering.
+
+### Expected merge conflict zones
+
+- Dense palette role tables and tool image routing.
+
 ## 2026-12-01 - Preserve narrow rule and test-result rows
 
 ### What changed

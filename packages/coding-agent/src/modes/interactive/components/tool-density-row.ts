@@ -187,12 +187,6 @@ export class ToolDensityRow implements Component {
 	}
 
 	private densityCard(width: number, expanded = this.expanded): DensityCardView | undefined {
-		if (
-			"summarySnapshot" in this.card &&
-			this.card.summarySnapshot.hasVisibleImages &&
-			!this.card.summarySnapshot.stockReadImage
-		)
-			return undefined;
 		return isSemanticDensityCardSource(this.card)
 			? this.card.renderDensityCard(width, { grouped: this.grouped, expanded })
 			: undefined;
