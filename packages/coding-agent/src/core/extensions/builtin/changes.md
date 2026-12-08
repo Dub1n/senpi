@@ -1,3 +1,21 @@
+## 2026-12-08 - Summarize Look At results in dense cards
+
+### What changed
+
+- `packages/coding-agent/src/core/extensions/builtin/look-at/render.ts` supplies the vision model, source summary, and first description line in the folded card. The description remains available when expanded; Default rendering is unchanged.
+
+### Why
+
+- The folded response should show what the tool inspected and what it found.
+
+### Why an extension could not handle it
+
+- The built-in result renderer already owns the source and description data.
+
+### Expected merge conflict zones
+
+- Look At result rendering.
+
 ## 2026-12-01 - Show question outcome and title together
 
 ### What changed

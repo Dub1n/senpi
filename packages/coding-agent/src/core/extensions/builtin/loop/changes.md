@@ -1,3 +1,21 @@
+## 2026-12-07 - Frame loop ticks in dense transcripts
+
+### What changed
+
+- `packages/coding-agent/src/core/extensions/builtin/loop/index.ts` supplies a wake card heading for delivered ticks and folded no-op streaks.
+
+### Why
+
+- The schedule outcome remains legible in a folded dense row.
+
+### Why an extension could not handle it
+
+- The loop builtin produces the persisted tick details.
+
+### Expected merge conflict zones
+
+- Loop tick notice rendering.
+
 ## 2026-10-24 - Keep interrupted loop work held without user Stop attribution (senpi#4204)
 
 ### What changed

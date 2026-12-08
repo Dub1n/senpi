@@ -3,6 +3,7 @@ import type { Component } from "@earendil-works/pi-tui";
 import {
 	Box,
 	Container,
+	type DensityCardStructuredView,
 	isSemanticDensityCardSource,
 	Markdown,
 	type MarkdownTheme,
@@ -81,6 +82,7 @@ export class CustomMessageComponent extends Container {
 
 	get noticeDensityEligible(): boolean {
 		return (
+			this.plainNoticeKind !== undefined ||
 			(this.customRenderer === renderRemoteDelivery && agentDeliveryDensityCard(this.message) !== undefined) ||
 			(this.customComponent !== undefined && isSemanticDensityCardSource(this.customComponent)) ||
 			isNoticeBox(this.customComponent)
@@ -99,7 +101,8 @@ export class CustomMessageComponent extends Container {
 	}
 
 	getBackgroundPainter(): ((text: string) => string) | undefined {
-		return this.customRenderer === renderRemoteDelivery && agentDeliveryDensityCard(this.message)
+		return this.plainNoticeKind !== undefined ||
+			(this.customRenderer === renderRemoteDelivery && agentDeliveryDensityCard(this.message))
 			? (text) => theme.bg("customMessageBg", text)
 			: noticeBoxBackground(this.customComponent);
 	}
@@ -110,8 +113,32 @@ export class CustomMessageComponent extends Container {
 		if (this.customComponent && isSemanticDensityCardSource(this.customComponent)) {
 			return this.customComponent.renderDensityCard(_width, _options);
 		}
+		const plain = this.plainNoticeKind;
+		if (plain !== undefined) {
+			const content = this.message.content;
+			const text =
+				typeof content === "string"
+					? content
+					: content.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n");
+			return {
+				format: "structured",
+				kind: plain === "handoff" ? "handoff" : "system",
+				heading:
+					plain === "handoff" ? { details: ["session brief"] } : { identity: "import", details: ["reproduction"] },
+				statusGlyph: plain === "handoff" ? "↗" : "i",
+				body: [{ type: "rich", render: (width) => new Markdown(text, 0, 0, this.markdownTheme).render(width) }],
+				sections: [],
+			} satisfies DensityCardStructuredView;
+		}
 		const kind = namedNoticeKind(this.message.customType);
 		return kind === undefined ? undefined : renderNamedNoticeCard(this.customComponent, kind);
+	}
+
+	private get plainNoticeKind(): "handoff" | "import" | undefined {
+		if (this.customRenderer !== undefined) return undefined;
+		if (this.message.customType === "handoff-brief") return "handoff";
+		if (this.message.customType === "import-repro") return "import";
+		return undefined;
 	}
 
 	setToolCardIconOverrides(overrides: ToolCardIconOverrides | undefined): void {

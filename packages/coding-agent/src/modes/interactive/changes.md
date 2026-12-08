@@ -1,3 +1,23 @@
+## 2026-12-07 - Frame previously unformatted transcript notices
+
+### What changed
+
+- `packages/coding-agent/src/modes/interactive/components/notice-density-source.ts` projects persisted memory pause, health, soul, agreement and recall entries, legacy Kibitzer aliases, and stream-rule notices using semantic headings and their existing detail content.
+- `packages/coding-agent/src/modes/interactive/components/density-card-style.ts` lets memory cards use a supplied title identity while retaining the same color role.
+- `packages/coding-agent/src/modes/interactive/components/custom-message.ts` frames handoff briefs and imported reproduction notices in dense mode while preserving their Markdown bodies and Default presentation.
+
+### Why
+
+- Important notices should remain recognizable and independently foldable instead of falling back to unframed or title-only transcript rows.
+
+### Why an extension could not handle it
+
+- Persisted entries can originate from an older separately pinned OmO bundle, and the transcript host owns the density projection of the legacy renderer's output.
+
+### Expected merge conflict zones
+
+- Custom message and entry rendering, and the semantic memory palette.
+
 ## 2026-12-05 - Paint the dense Read image placement row
 
 ### What changed

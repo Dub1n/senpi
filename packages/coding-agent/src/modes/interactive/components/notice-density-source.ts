@@ -3,6 +3,7 @@ import {
 	type Component,
 	type DensityCardView,
 	joinLineArrays,
+	sanitizeTerminalLabel,
 	stripTerminalSequences,
 	truncateToWidth,
 	visibleWidth,
@@ -20,24 +21,68 @@ export function entryNoticeCard(
 	const box = purpleBox(component);
 	if (!box) return undefined;
 	let heading: { readonly identity?: string; readonly details?: readonly string[] };
-	let kind: "memory" | "project-rules" | "kibitz";
+	let kind: "memory" | "project-rules" | "rules" | "kibitz";
 	let statusGlyph: string;
+	let bodyLines: string[] = [];
 	if (entry.customType === "senpi-memory.reflection-completion") {
 		if (typeof entry.data !== "object" || entry.data === null || Reflect.get(entry.data, "outcome") !== "merged")
 			return undefined;
 		kind = "memory";
 		heading = { details: ["on reflection"] };
 		statusGlyph = "●";
+	} else if (entry.customType === "senpi-memory.reflection-parked" || entry.customType === "senpi-memory.health") {
+		if (typeof entry.data !== "object" || entry.data === null || Reflect.get(entry.data, "schemaVersion") !== 1)
+			return undefined;
+		const streak = Reflect.get(entry.data, "streak");
+		if (typeof streak !== "number" || !Number.isSafeInteger(streak) || streak < 1) return undefined;
+		kind = "memory";
+		const parked = entry.customType === "senpi-memory.reflection-parked";
+		const countLabel = parked ? "failure" : "run";
+		heading = {
+			identity: "memory",
+			details: [
+				parked ? "reflection paused" : "reflection failing",
+				`${streak} ${countLabel}${streak === 1 ? "" : "s"} in a row`,
+			],
+		};
+		statusGlyph = parked ? "Ⅱ" : "✗";
+	} else if (entry.customType === "omo-memory:soul-updated") {
+		kind = "memory";
+		heading = { details: ["about myself"] };
+		statusGlyph = "●";
+	} else if (entry.customType === "omo-memory:agreement-flagged") {
+		kind = "memory";
+		heading = { identity: "memory", details: ["agreement keeps being broken"] };
+		statusGlyph = "!";
+	} else if (entry.customType === "omo-kibitzer:recall" || entry.customType === "omo-memorian:recall") {
+		const paths = entry.data && typeof entry.data === "object" ? Reflect.get(entry.data, "paths") : undefined;
+		if (!Array.isArray(paths)) return undefined;
+		bodyLines = paths.flatMap((path) => (typeof path === "string" && path ? [sanitizeTerminalLabel(path)] : []));
+		if (!bodyLines.length) return undefined;
+		kind = "memory";
+		heading = {
+			identity: "memory",
+			details: ["recalled", `${bodyLines.length} ${bodyLines.length === 1 ? "path" : "paths"}`],
+		};
+		statusGlyph = "●";
 	} else if (entry.customType === "rule-activation") {
 		const details = parseRuleActivationDetails(entry.data);
-		if (details?.kind !== "project-rules") return undefined;
-		kind = "project-rules";
-		heading = { details: [details.targetPath] };
-		statusGlyph = "●";
+		if (!details) return undefined;
+		if (details.kind === "project-rules") {
+			kind = "project-rules";
+			heading = { details: [details.targetPath] };
+			statusGlyph = "●";
+		} else {
+			kind = "rules";
+			heading = { details: ["stream rule", details.owner] };
+			statusGlyph = "⚠";
+		}
 	} else if (
 		(entry.customType === "omo-kibitzer:nudged" ||
 			entry.customType === "omo-kibitzer:gate" ||
-			entry.customType === "omo-kibitzer:unavailable") &&
+			entry.customType === "omo-kibitzer:unavailable" ||
+			entry.customType === "omo-memorian:nudged" ||
+			entry.customType === "omo-memorian:gate") &&
 		typeof entry.data === "object" &&
 		entry.data !== null &&
 		Reflect.get(entry.data, "version") === 1
@@ -45,10 +90,10 @@ export function entryNoticeCard(
 		kind = "kibitz";
 		const status = Reflect.get(entry.data, "status");
 		const category = Reflect.get(entry.data, "category");
-		if (entry.customType === "omo-kibitzer:nudged") {
+		if (entry.customType.endsWith(":nudged")) {
 			heading = {};
 			statusGlyph = "✦";
-		} else if (entry.customType === "omo-kibitzer:gate" && (status === "skipped" || status === "failed")) {
+		} else if (entry.customType.endsWith(":gate") && (status === "skipped" || status === "failed")) {
 			heading = { details: [`gate ${status}`] };
 			statusGlyph = status === "skipped" ? "⚠" : "✗";
 		} else if (entry.customType === "omo-kibitzer:unavailable" && typeof category === "string") {
@@ -65,6 +110,7 @@ export function entryNoticeCard(
 		statusGlyph,
 		body: [
 			{ type: "rich", render: (width) => joinLineArrays(box.children.slice(1).map((child) => child.render(width))) },
+			...(bodyLines.length > 0 ? [{ type: "text" as const, lines: bodyLines }] : []),
 		],
 		sections: [],
 	};

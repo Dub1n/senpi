@@ -1,5 +1,5 @@
 import { basename } from "node:path";
-import { Text, truncateToWidth } from "@earendil-works/pi-tui";
+import { type DensityCardSource, type DensityCardStructuredView, Text, truncateToWidth } from "@earendil-works/pi-tui";
 import type { Theme } from "../../../../modes/interactive/theme/theme.ts";
 import type { ToolRenderContext, ToolRenderResultOptions } from "../../types.ts";
 
@@ -29,6 +29,22 @@ interface LookAtRenderResult {
 	details?: LookAtToolDetails;
 }
 
+class LookAtResultCard extends Text implements DensityCardSource {
+	private readonly view: DensityCardStructuredView;
+
+	constructor(defaultText: string, view: DensityCardStructuredView) {
+		super(defaultText, 0, 0);
+		this.view = view;
+	}
+
+	renderDensityCard(
+		_width: number,
+		_options: { readonly grouped: boolean; readonly expanded?: boolean },
+	): DensityCardStructuredView {
+		return this.view;
+	}
+}
+
 export function renderLookAtCall(
 	args: LookAtRenderArgs,
 	theme: Theme,
@@ -53,26 +69,51 @@ export function renderLookAtResult(
 	result: LookAtRenderResult,
 	options: ToolRenderResultOptions,
 	theme: Theme,
-	_context: ToolRenderContext<unknown, LookAtRenderArgs>,
-): Text {
+	context: ToolRenderContext<unknown, LookAtRenderArgs>,
+): LookAtResultCard {
 	const model = typeof result.details?.model === "string" ? result.details.model.trim() : "";
 	const text = textContent(result);
 	const rows: string[] = [];
+	const expandedRows: string[] = [];
 
 	if (model) {
-		rows.push(theme.fg("accent", `[vision ${model}]`));
+		const modelLine = `[vision ${model}]`;
+		rows.push(theme.fg("accent", modelLine));
+		expandedRows.push(modelLine);
 	}
 	if (!text) {
-		rows.push(
-			theme.fg(options.isPartial ? "warning" : "dim", options.isPartial ? "Analyzing media..." : "empty response"),
-		);
+		const message = options.isPartial ? "Analyzing media..." : "empty response";
+		rows.push(theme.fg(options.isPartial ? "warning" : "dim", message));
+		expandedRows.push(message);
 	} else if (options.expanded) {
 		rows.push(...text.split("\n").map((line) => theme.fg("toolOutput", line)));
+		expandedRows.push(...text.split("\n"));
 	} else {
 		rows.push(...previewLines(text, theme));
+		expandedRows.push(...text.split("\n"));
 	}
 
-	return new Text(rows.join("\n"), 0, 0);
+	const sources = result.details?.sources ?? sourceLabels(context.args);
+	const sourceSummary =
+		sources.length > 0 ? `${sources.length} source${sources.length === 1 ? "" : "s"}: ${sources.join(", ")}` : "";
+	const preview = text
+		.split("\n")
+		.map((line) => line.trim())
+		.find((line) => line.length > 0);
+	const headingDetails = [
+		...(model ? [model] : []),
+		...(sourceSummary ? [sourceSummary] : []),
+		...(preview ? [shorten(preview, RESULT_PREVIEW_WIDTH)] : []),
+	];
+	return new LookAtResultCard(rows.join("\n"), {
+		format: "structured",
+		kind: "viewed",
+		heading: { identity: "look_at", details: headingDetails },
+		expandedHeading: { identity: "look_at", details: sourceSummary ? [sourceSummary] : [] },
+		status: context.isError ? "failed" : options.isPartial ? "running" : "done",
+		body: [{ type: "text", lines: expandedRows }],
+		sections: [],
+	});
 }
 
 function sourceLabels(args: LookAtRenderArgs): string[] {

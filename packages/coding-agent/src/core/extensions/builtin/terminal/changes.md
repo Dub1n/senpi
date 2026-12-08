@@ -1,3 +1,21 @@
+## 2026-12-07 - Frame terminal restore digests
+
+### What changed
+
+- `packages/coding-agent/src/core/extensions/builtin/terminal/restore-digest.ts` exposes a dense Bash card with restored counts and the existing expanded digest.
+
+### Why
+
+- Restored sessions and watches should be identifiable in the folded transcript.
+
+### Why an extension could not handle it
+
+- The terminal builtin owns the typed restore results and their notice renderer.
+
+### Expected merge conflict zones
+
+- Restore digest formatting.
+
 ## 2026-12-05 - Share test runner recognition and add pytest
 
 ### What changed

@@ -1,4 +1,4 @@
-import { Text, truncateToWidth } from "@earendil-works/pi-tui";
+import { type DensityCardSource, type DensityCardStructuredView, Text, truncateToWidth } from "@earendil-works/pi-tui";
 import type { Theme } from "../../../../../modes/interactive/theme/theme.ts";
 import type { ToolRenderResultOptions } from "../../../types.ts";
 
@@ -19,6 +19,64 @@ interface ResultLike<TDetails> {
 	details?: TDetails;
 }
 
+class WebfetchResultCard extends Text implements DensityCardSource {
+	private readonly details: WebfetchDetails;
+	private readonly bodyText: string;
+
+	constructor(defaultText: string, details: WebfetchDetails, text: string) {
+		super(defaultText, 0, 0);
+		this.details = details;
+		this.bodyText = text;
+	}
+
+	renderDensityCard(
+		_width: number,
+		options: { readonly grouped: boolean; readonly expanded?: boolean },
+	): DensityCardStructuredView {
+		const { details, bodyText } = this;
+		const status = `${details.status} ${details.statusText || "OK"}`;
+		const formatAndSize = `${details.format} · ${formatBytes(details.bytes)}`;
+		const flags = [
+			...(details.rendered ? ["rendered"] : details.converted ? ["converted"] : []),
+			...(details.truncated || details.outputTruncated ? ["truncated"] : []),
+		];
+		const heading = {
+			identity: "webfetch",
+			details: [status, `${formatAndSize}${flags.length > 0 ? ` · ${flags.join(", ")}` : ""}`],
+		};
+		const preview = collectNonEmptyTrimmedLines(bodyText, 1)[0];
+		const expanded = options.expanded === true;
+		return {
+			format: "structured",
+			kind: "read",
+			heading: {
+				...heading,
+				details: [
+					...heading.details,
+					...(!expanded ? [shorten(details.finalUrl, URL_BUDGET)] : []),
+					...(!expanded && preview ? [shorten(preview, PREVIEW_WIDTH)] : []),
+				],
+			},
+			expandedHeading: heading,
+			status: details.status >= 200 && details.status < 300 ? "done" : "failed",
+			body: expanded
+				? [
+						{
+							type: "text",
+							lines: [
+								`URL: ${shorten(details.finalUrl, URL_BUDGET)}`,
+								`Content-Type: ${details.contentType || "unknown"}`,
+								"",
+								...collectLines(bodyText, 24),
+							],
+						},
+					]
+				: [],
+			sections: [],
+		};
+	}
+}
+
 export function renderWebfetchCall(args: unknown, theme: Theme): Text {
 	const webfetchArgs = parseWebfetchArgs(args);
 	const head = theme.fg("toolTitle", theme.bold("webfetch "));
@@ -32,7 +90,7 @@ export function renderWebfetchResult(
 	result: ResultLike<WebfetchRenderDetails>,
 	options: ToolRenderResultOptions,
 	theme: Theme,
-): Text {
+): WebfetchResultCard | Text {
 	if (options.isPartial) {
 		const details = result.details;
 		if (isWebfetchProgressDetails(details)) {
@@ -61,7 +119,7 @@ export function renderWebfetchResult(
 
 	if (!options.expanded) {
 		const preview = previewText(text, theme);
-		return new Text([header, ...preview].join("\n"), 0, 0);
+		return new WebfetchResultCard([header, ...preview].join("\n"), details, text);
 	}
 
 	const lines = [
@@ -71,7 +129,7 @@ export function renderWebfetchResult(
 		"",
 		...collectLines(text, 24).map((line) => theme.fg("toolOutput", truncateToWidth(line, PREVIEW_WIDTH))),
 	];
-	return new Text(lines.join("\n"), 0, 0);
+	return new WebfetchResultCard(lines.join("\n"), details, text);
 }
 
 function collectLines(text: string, limit: number): string[] {

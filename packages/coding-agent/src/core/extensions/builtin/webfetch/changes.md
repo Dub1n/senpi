@@ -2,6 +2,24 @@
 
 Vendored from [`code-yeongyu/pi-webfetch`](https://github.com/code-yeongyu/pi-webfetch) (see `external-versions.json`).
 
+## 2026-12-08 - Summarize fetched pages in dense cards
+
+### What changed
+
+- `packages/coding-agent/src/core/extensions/builtin/webfetch/webfetch/renderers.ts` provides a dense result card with HTTP status, format, size, URL, and preview, preserving the response body when expanded and the existing Default renderer.
+
+### Why
+
+- A folded fetch should retain its result and identify the page that supplied it.
+
+### Why an extension could not handle it
+
+- The built-in result renderer owns the typed fetch metadata and response content.
+
+### Expected merge conflict zones
+
+- The vendored webfetch result renderer.
+
 ## 2026-11-05 - Signed-in reads for user-listed hosts (senpi#5940)
 
 ### What changed

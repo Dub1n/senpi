@@ -34,7 +34,13 @@ export function registerMcpCommands(
 	pi.registerEntryRenderer(
 		"mcp-auth",
 		noticeEntryRenderer<string>((entry) =>
-			typeof entry.data === "string" ? { title: "MCP authorization", why: entry.data } : undefined,
+			typeof entry.data === "string"
+				? {
+						title: "MCP authorization",
+						why: entry.data,
+						densityCard: { kind: "mcp", heading: { details: ["authorization"] }, statusGlyph: "◇" },
+					}
+				: undefined,
 		),
 	);
 	pi.registerCommand("mcp", {

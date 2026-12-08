@@ -171,6 +171,13 @@ const renderRestoreDigest: MessageRenderer<RestoreDigestDetails> = noticeMessage
 	return {
 		title: `${PREFIX}${downtimeNote(details.downtimeMs)}`,
 		tone: details.actionable ? "warning" : "accent",
+		densityCard: {
+			kind: "shell",
+			heading: {
+				details: [details.outcome === "decided" ? "restore summary" : `restore ${details.outcome}`, counts],
+			},
+			statusGlyph: details.actionable ? "⚠" : "i",
+		},
 		why: details.outcome === "decided" ? counts : content.slice(PREFIX.length + 2),
 		extra: [
 			...details.monitors.map(monitorLine),

@@ -1,3 +1,21 @@
+## 2026-12-08 - Summarize search results in dense cards
+
+### What changed
+
+- `packages/coding-agent/src/core/extensions/builtin/websearch/websearch/renderers.ts` provides a dense heading with query, result count, route and timing or the search error. Expanded results retain source links; Default rendering is unchanged.
+
+### Why
+
+- A folded search should show whether it found sources without displaying the full result list.
+
+### Why an extension could not handle it
+
+- The built-in result renderer owns the typed search metadata and source list.
+
+### Expected merge conflict zones
+
+- The vendored web search result renderer.
+
 ## 2026-11-05 - web_search runs loop-side on a split session (senpi#5882)
 
 ### What changed

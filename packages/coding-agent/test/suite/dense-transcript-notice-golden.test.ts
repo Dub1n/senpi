@@ -12,6 +12,26 @@ const width = 80;
 const row = (text: string) => text.padEnd(width, " ");
 
 const reflectionExtension: InlineExtension = (pi) => {
+	pi.registerEntryRenderer("senpi-memory.reflection-parked", (_entry, options, theme) => {
+		const box = new Box(1, 1, (text) => theme.bg("customMessageBg", text));
+		box.addChild(new Text("⏸ Automatic memory reflection paused · 6 failures in a row", 0, 0));
+		box.addChild(new Text("Run /reflect to retry now.", 0, 0));
+		if (options.expanded) box.addChild(new Text("reason provider unavailable", 0, 0));
+		return box;
+	});
+	for (const [type, title, body] of [
+		["senpi-memory.health", "✗ Memory reflection failing", "Check the reflection provider."],
+		["omo-memory:soul-updated", "● Remembered · about myself", "The soul file persona.md changed."],
+		["omo-memory:agreement-flagged", "! Agreement · keeps being broken", "Review the agreement."],
+		["omo-kibitzer:recall", "· Memory recalled · rules.md, notes.md", "A stored memory matched."],
+	] as const) {
+		pi.registerEntryRenderer(type, (_entry, _options, theme) => {
+			const box = new Box(1, 1, (text) => theme.bg("customMessageBg", text));
+			box.addChild(new Text(title, 0, 0));
+			box.addChild(new Text(body, 0, 0));
+			return box;
+		});
+	}
 	pi.registerEntryRenderer("senpi-memory.reflection-completion", (entry, options, theme) => {
 		const data = entry.data as { outcome?: string; recap?: { headline: string } } | undefined;
 		if (data?.outcome !== "merged") return undefined;
@@ -146,6 +166,35 @@ describe("dense transcript notices", () => {
 		},
 	);
 
+	it.each(["compact", "grouped", "default"] as const)("projects a reflection pause in %s", async (density) => {
+		const surface = await fixture(density, [reflectionExtension]);
+		try {
+			invoke(surface.mode, "renderSessionItems", [
+				{
+					type: "custom",
+					id: "park",
+					parentId: null,
+					timestamp: new Date(0).toISOString(),
+					customType: "senpi-memory.reflection-parked",
+					data: { schemaVersion: 1, streak: 6 },
+				},
+			]);
+			if (density === "default") {
+				expect(surface.text(width)).toContain("⏸ Automatic memory reflection paused · 6 failures in a row");
+				return;
+			}
+			const title = "Ⅱ memory • reflection paused · 6 failures in a row";
+			expect(surface.text(width)).toContain(`╶─ ${title}`);
+			expect(surface.text(width)).not.toContain("Run /reflect");
+			expect(click(surface, 2)?.handled).toBe(true);
+			expect(surface.text(width)).toContain(`╭─ ${title}`);
+			expect(surface.text(width)).toContain("│ Run /reflect to retry now.");
+			expect(surface.text(width)).toContain("│ reason provider unavailable");
+		} finally {
+			surface.cleanup();
+		}
+	});
+
 	it("keeps a merged reflection on its original Default renderer", async () => {
 		const surface = await fixture("default", [reflectionExtension]);
 		try {
@@ -163,6 +212,56 @@ describe("dense transcript notices", () => {
 			expect(text).toContain("● Remembered · on reflection");
 			expect(text).toContain("Recap headline.");
 			expect(text).not.toContain("╶─");
+		} finally {
+			surface.cleanup();
+		}
+	});
+
+	it.each([
+		[
+			"senpi-memory.health",
+			{ schemaVersion: 1, streak: 1 },
+			"✗ memory • reflection failing · 1 run in a row",
+			"Check the reflection provider.",
+		],
+		["omo-memory:soul-updated", {}, "● remembered • about myself", "The soul file persona.md changed."],
+		["omo-memory:agreement-flagged", {}, "! memory • agreement keeps being broken", "Review the agreement."],
+		["omo-kibitzer:recall", { paths: ["rules.md", "notes.md"] }, "● memory • recalled · 2 paths", "notes.md"],
+	] as const)("frames the %s persisted notice", async (customType, data, title, body) => {
+		const surface = await fixture("compact", [reflectionExtension]);
+		try {
+			invoke(surface.mode, "renderSessionItems", [
+				{ type: "custom", id: "notice", parentId: null, timestamp: new Date(0).toISOString(), customType, data },
+			]);
+			expect(surface.text(width)).toContain(`╶─ ${title}`);
+			expect(click(surface, 2)?.handled).toBe(true);
+			expect(surface.text(width)).toContain(`╭─ ${title}`);
+			expect(surface.text(width)).toContain(`│ ${body}`);
+		} finally {
+			surface.cleanup();
+		}
+	});
+
+	it.each([
+		["handoff-brief", "↗ handoff • session brief"],
+		["import-repro", "i import • reproduction"],
+	] as const)("frames %s without changing the default transcript", async (type, title) => {
+		const message = createCustomMessage(
+			type,
+			"Carry **this detail** forward.",
+			true,
+			undefined,
+			new Date(0).toISOString(),
+		);
+		const surface = await fixture("grouped");
+		try {
+			invoke(surface.mode, "addMessageToChat", message);
+			expect(surface.text(width)).toContain(`╶─ ${title}`);
+			expect(surface.text(width)).not.toContain("Carry this detail forward.");
+			expect(click(surface, 2)?.handled).toBe(true);
+			expect(surface.text(width)).toContain("│ Carry this detail forward.");
+			surface.chat.setToolDisplayDensity("default");
+			expect(surface.text(width)).toContain(`[${type}]`);
 		} finally {
 			surface.cleanup();
 		}

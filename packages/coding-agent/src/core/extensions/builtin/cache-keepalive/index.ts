@@ -52,8 +52,15 @@ export const renderCacheKeepAliveEntry: EntryRenderer<CacheKeepAliveEntryData> =
 	const data = entry.data;
 	if (data?.phase !== "ping") return undefined;
 	const refreshed = data.cacheRead + data.cacheWrite;
+	const tokens = `~${formatWarmTokenCount(refreshed)} tokens refreshed`;
+	const cost = formatUsd(data.estimatedCostUsd);
 	return {
-		title: `⚡ Warm ping #${data.iteration} · ~${formatWarmTokenCount(refreshed)} tokens refreshed · ${formatUsd(data.estimatedCostUsd)}`,
+		title: `⚡ Warm ping #${data.iteration} · ${tokens} · ${cost}`,
+		densityCard: {
+			kind: "system",
+			heading: { identity: "cache", details: [`warm ping #${data.iteration}`, tokens, cost] },
+			statusGlyph: "⚡",
+		},
 		why: "Refreshed the active Anthropic prompt cache while the session was idle.",
 		expandedLine: `cache read ${data.cacheRead} · cache write ${data.cacheWrite} · session total ${formatUsd(data.cumulativeEstimatedUsd)}`,
 	};

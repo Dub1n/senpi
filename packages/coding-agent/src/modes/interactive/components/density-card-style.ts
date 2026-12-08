@@ -86,7 +86,14 @@ const cardRegistry = {
 		section: "muted",
 		identityPlacement: "detail",
 	},
-	memory: { name: "remembered", accent: memoryAccent, frame: "accent", body: "text", section: "muted" },
+	memory: {
+		name: "remembered",
+		accent: memoryAccent,
+		frame: "accent",
+		body: "text",
+		section: "muted",
+		identityPlacement: "name",
+	},
 	skill: { name: "skill", accent: "customMessageLabel", frame: "accent", body: "text", section: "muted" },
 	rules: { name: "rules", accent: "customMessageLabel", frame: "accent", body: "text", section: "muted" },
 	"project-rules": {

@@ -1,4 +1,4 @@
-import { Text } from "@earendil-works/pi-tui";
+import { type DensityCardSource, type DensityCardStructuredView, Text } from "@earendil-works/pi-tui";
 
 import { attemptRouteLabel } from "./route-attempts.ts";
 import type { SearchDetails, SearchErrorDetails, SearchProgressDetails, SearchRenderDetails } from "./types.ts";
@@ -22,6 +22,19 @@ interface ResultLike<TDetails> {
 interface RenderResultOptions {
 	expanded?: boolean;
 	isPartial?: boolean;
+}
+
+class SearchResultCard extends Text implements DensityCardSource {
+	readonly #view: DensityCardStructuredView;
+
+	constructor(text: string, view: DensityCardStructuredView) {
+		super(text, 0, 0);
+		this.#view = view;
+	}
+
+	renderDensityCard(): DensityCardStructuredView {
+		return this.#view;
+	}
 }
 
 function shorten(value: string, max: number): string {
@@ -77,7 +90,7 @@ export function renderSearchResult(
 	result: ResultLike<SearchRenderDetails>,
 	options: RenderResultOptions,
 	theme: ThemeLike,
-): Text {
+): SearchResultCard | Text {
 	if (options.isPartial) {
 		const details = result.details;
 		if (isSearchProgressDetails(details)) {
@@ -99,17 +112,51 @@ export function renderSearchResult(
 	const details = result.details;
 	if (!details) return new Text(theme.fg("muted", result.content[0]?.text ?? ""), 0, 0);
 	if (isSearchProgressDetails(details)) return new Text(theme.fg("muted", result.content[0]?.text ?? ""), 0, 0);
-	if (isSearchErrorDetails(details)) return new Text(theme.fg("error", details.error), 0, 0);
-	if (details.error) return new Text(theme.fg("error", details.error), 0, 0);
+	if (isSearchErrorDetails(details)) {
+		return new SearchResultCard(theme.fg("error", details.error), {
+			format: "structured",
+			kind: "search",
+			heading: { identity: "web_search", details: [`"${shorten(details.query, 80)}"`, shorten(details.error, 100)] },
+			status: "failed",
+			body: [{ type: "text", lines: [details.error] }],
+			sections: [],
+		});
+	}
+	if (details.error) {
+		return new SearchResultCard(theme.fg("error", details.error), {
+			format: "structured",
+			kind: "search",
+			heading: { identity: "web_search", details: [`"${shorten(details.query, 80)}"`, shorten(details.error, 100)] },
+			status: "failed",
+			body: [{ type: "text", lines: [details.error] }],
+			sections: [],
+		});
+	}
 
 	const count = details.results.length;
 	const provider = attemptRouteLabel(details);
+	const summaryText =
+		`${count} result${count === 1 ? "" : "s"} via ${provider} in ${durationText(details.durationMs)}` +
+		(details.truncated ? " (truncated)" : "");
 	const summary =
 		theme.fg("success", `${count} result${count === 1 ? "" : "s"}`) +
 		theme.fg("muted", ` via ${provider} in ${durationText(details.durationMs)}`) +
 		(details.truncated ? theme.fg("warning", " (truncated)") : "");
 
-	if (count === 0) return new Text(summary, 0, 0);
+	const heading = {
+		identity: "web_search",
+		details: [`"${shorten(details.query, 80)}"`, summaryText],
+	};
+	if (count === 0) {
+		return new SearchResultCard(summary, {
+			format: "structured",
+			kind: "search",
+			heading,
+			status: "done",
+			body: [],
+			sections: [],
+		});
+	}
 
 	const attempts = attemptLabel(details.attempts);
 	const rows = options.expanded && attempts ? [summary, theme.fg("muted", `route ${attempts}`)] : [summary];
@@ -121,5 +168,29 @@ export function renderSearchResult(
 	if (details.results.length > visibleLimit) {
 		rows.push(theme.fg("dim", `… ${details.results.length - visibleLimit} more sources`));
 	}
-	return new Text(rows.join("\n"), 0, 0);
+	const body = [
+		...(attempts ? [{ type: "text" as const, role: "muted" as const, lines: [`route ${attempts}`] }] : []),
+		...details.results.slice(0, 8).flatMap((item) => [
+			{
+				type: "text" as const,
+				lines: [
+					[{ text: shorten(item.title, 80) }, { text: " " }, { text: shorten(item.url, 100), link: item.url }],
+				],
+			},
+			...(item.snippet
+				? [{ type: "text" as const, role: "muted" as const, lines: [`  ${shorten(item.snippet, 140)}`] }]
+				: []),
+		]),
+		...(details.results.length > 8
+			? [{ type: "text" as const, role: "muted" as const, lines: [`… ${details.results.length - 8} more sources`] }]
+			: []),
+	];
+	return new SearchResultCard(rows.join("\n"), {
+		format: "structured",
+		kind: "search",
+		heading,
+		status: "done",
+		body,
+		sections: [],
+	});
 }

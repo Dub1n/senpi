@@ -1,5 +1,23 @@
 # Cache Keep-Alive Extension Changes
 
+## 2026-12-07 - Frame visible cache warm pings
+
+### What changed
+
+- `packages/coding-agent/src/core/extensions/builtin/cache-keepalive/index.ts` supplies a dense cache heading with the iteration, refreshed token estimate, and cost. Start and stop bookkeeping stays hidden.
+
+### Why
+
+- The folded card retains the useful ping summary without exposing raw notice rows.
+
+### Why an extension could not handle it
+
+- The builtin owns the persisted ping data and its renderer.
+
+### Expected merge conflict zones
+
+- Cache keep-alive entry rendering.
+
 ## 2026-11-06 - Keep-alive warms an opted-in Anthropic-compatible gateway (senpi#1248)
 
 ### What changed

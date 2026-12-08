@@ -1,4 +1,4 @@
-import type { Component } from "@earendil-works/pi-tui";
+import { isSemanticDensityCardSource, type Component } from "@earendil-works/pi-tui";
 import { afterEach, describe, expect, it } from "vitest";
 import {
 	type LookAtRenderArgs,
@@ -17,7 +17,10 @@ const theme = {
 } as Theme;
 
 function render(component: Component): string {
-	return component.render(160).join("\n");
+	return component
+		.render(160)
+		.map((line) => line.trimEnd())
+		.join("\n");
 }
 
 function renderContext(harness: Harness, args: LookAtRenderArgs): ToolRenderContext<unknown, LookAtRenderArgs> {
@@ -70,13 +73,42 @@ describe("look_at renderers", () => {
 			content: [{ type: "text", text: "first\nsecond\nthird\nfourth\nfifth" }],
 			details,
 		};
-		const collapsed = render(renderLookAtResult(result, { expanded: false, isPartial: false }, theme, context));
-		const expanded = render(renderLookAtResult(result, { expanded: true, isPartial: false }, theme, context));
+		const collapsedComponent = renderLookAtResult(result, { expanded: false, isPartial: false }, theme, context);
+		const expandedComponent = renderLookAtResult(result, { expanded: true, isPartial: false }, theme, context);
+		const collapsed = render(collapsedComponent);
+		const expanded = render(expandedComponent);
 
 		expect(collapsed).toContain("google/gemini-3.1-pro-preview");
 		expect(collapsed).toContain("fourth");
 		expect(collapsed).not.toContain("fifth");
 		expect(expanded).toContain("fifth");
+		expect(collapsed).toBe("[vision google/gemini-3.1-pro-preview]\n  first\n  second\n  third\n  fourth");
+		expect(expanded).toBe("[vision google/gemini-3.1-pro-preview]\nfirst\nsecond\nthird\nfourth\nfifth");
+
+		expect(isSemanticDensityCardSource(collapsedComponent)).toBe(true);
+		if (!isSemanticDensityCardSource(collapsedComponent)) throw new Error("missing look_at density card");
+		const folded = collapsedComponent.renderDensityCard(160, { grouped: false });
+		if (!folded || folded.format !== "structured") throw new Error("missing folded look_at view");
+		expect(folded.kind).toBe("viewed");
+		expect(folded.heading).toMatchObject({
+			identity: "look_at",
+			details: expect.arrayContaining([
+				"google/gemini-3.1-pro-preview",
+				"3 sources: receipt.png, Image #2, base64 input",
+				"first",
+			]),
+		});
+		expect(folded.status).toBe("done");
+
+		if (!isSemanticDensityCardSource(expandedComponent)) throw new Error("missing look_at density card");
+		const expandedView = collapsedComponent.renderDensityCard(160, { grouped: false, expanded: true });
+		if (!expandedView || expandedView.format !== "structured") throw new Error("missing expanded look_at view");
+		expect(expandedView.body).toEqual([
+			{
+				type: "text",
+				lines: ["[vision google/gemini-3.1-pro-preview]", "first", "second", "third", "fourth", "fifth"],
+			},
+		]);
 	});
 
 	it("renders a basic partial result when details are not available yet", async () => {

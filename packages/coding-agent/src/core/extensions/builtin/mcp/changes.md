@@ -1,3 +1,21 @@
+## 2026-12-07 - Frame MCP authorization notices
+
+### What changed
+
+- `packages/coding-agent/src/core/extensions/builtin/mcp/commands.ts` supplies a dense MCP authorization card with the existing notice body.
+
+### Why
+
+- Authorization notices use the MCP presentation rather than an unframed legacy box.
+
+### Why an extension could not handle it
+
+- The MCP builtin produces this authorization entry and owns its renderer.
+
+### Expected merge conflict zones
+
+- MCP command renderer registration.
+
 ## 2026-12-05 - Render dense MCP calls from protocol results
 
 ### What changed
