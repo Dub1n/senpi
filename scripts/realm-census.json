@@ -5739,6 +5739,14 @@
 			"class": "constant",
 			"reason": "schema built once at load; never written after load"
 		},
+		"packages/coding-agent/src/core/extensions/builtin/terminal/tools/test-runner-node.ts#testFlags": {
+			"class": "constant",
+			"reason": "Node CLI flag allowlist built once and only queried"
+		},
+		"packages/coding-agent/src/core/extensions/builtin/terminal/tools/test-runner-node.ts#valueFlags": {
+			"class": "constant",
+			"reason": "Node CLI value flag allowlist built once and only queried"
+		},
 		"packages/coding-agent/src/core/extensions/builtin/terminal/tools/test-runner.ts#adapters": {
 			"class": "constant",
 			"reason": "runner descriptors defined at load and never written"

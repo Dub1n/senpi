@@ -10,7 +10,7 @@ export const testRunnerInputSchema = Type.Object(
 		}),
 		launcher: Type.Optional(
 			StringEnum(["direct", "bun-script"] as const, {
-				description: "Direct Vitest (default), or a supported Bun package test script.",
+				description: "Direct runner (default), or a supported Bun package Vitest test script.",
 			}),
 		),
 		cwd: Type.Optional(Type.String({ description: "Working directory relative to the session cwd, or absolute." })),

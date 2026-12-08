@@ -92,6 +92,7 @@ async function createMonitor(
 				launcher: test.launcher,
 				cwd: candidateCwd,
 				executable: recognized?.executable,
+				script: recognized?.script,
 			});
 			testCwd = candidateCwd;
 		} catch (error) {

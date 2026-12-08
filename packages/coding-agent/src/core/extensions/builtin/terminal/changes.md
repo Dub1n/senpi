@@ -1,3 +1,24 @@
+## 2026-12-08 - Attribute Node and QR-Clip runner test counts
+
+### What changed
+
+- `packages/coding-agent/src/core/extensions/builtin/terminal/tools/test-runner.ts` registers Node, Playwright, Python unittest, Go and Gradle adapters; `packages/coding-agent/src/core/extensions/builtin/terminal/tools/test-runner-input.ts` documents direct runner selection.
+- `packages/coding-agent/src/core/extensions/builtin/terminal/tools/bash.ts` and `packages/coding-agent/src/core/extensions/builtin/terminal/tools/monitor.ts` forward the script identified during automatic recognition without adding a script override to the explicit tool schema.
+- `packages/coding-agent/src/core/extensions/builtin/terminal/tools/test-runner-node.ts`, `packages/coding-agent/src/core/extensions/builtin/terminal/tools/test-runner-playwright.ts`, and `packages/coding-agent/src/core/extensions/builtin/terminal/tools/test-runner-package-script.ts` support native reporters and narrowly recognized package scripts.
+- `packages/coding-agent/src/core/extensions/builtin/terminal/tools/test-runner-unittest.ts`, `packages/coding-agent/src/core/extensions/builtin/terminal/tools/test-runner-go.ts`, `packages/coding-agent/src/core/extensions/builtin/terminal/tools/test-runner-gradle.ts`, and `packages/coding-agent/src/core/extensions/builtin/terminal/tools/test-runner-receipt.ts` normalize native outcomes and validate one invocation's receipt against its actual exit.
+
+### Why
+
+- Folded Bash and Monitor titles can show actual pass, fail and skip counts without interpreting commands' diagnostic text.
+
+### Why an extension could not handle it
+
+- The terminal builtin owns test-command recognition, launch and completion metadata in both surfaces.
+
+### Expected merge conflict zones
+
+- Shared runner registry and terminal tool parameter descriptions.
+
 ## 2026-12-07 - Frame terminal restore digests
 
 ### What changed

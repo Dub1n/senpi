@@ -215,6 +215,28 @@ describe("terminal monitor tool", () => {
 		},
 	);
 
+	it("attributes a Node file glob to Bash and the corresponding one-shot monitor completion", async () => {
+		const project = await mkdtemp(join(tmpdir(), "terminal-node-summary-"));
+		try {
+			await writeFile(join(project, "contract.test.mjs"), 'import test from "node:test"; test("passes", () => {});');
+			const projectContext = { ...ctx, cwd: project };
+			const command = "node --test *.test.mjs";
+			const testSummary = { version: 1, runner: "node", passed: 1, failed: 0, skipped: 0 };
+			const result = await createPtyBashTool(projectContext).execute("node-bash", { command });
+			expect(result.details).toMatchObject({ testSummary });
+
+			const ended = sink.waitFor((event) => event.type === "summary", "Node completion");
+			const monitor = await createMonitorTool(projectContext).execute("node-monitor", {
+				description: "Node",
+				command,
+			});
+			expect(monitor.isError).not.toBe(true);
+			expect(summaryEvent(await ended)).toMatchObject({ id: monitor.details?.bash_id, testSummary });
+		} finally {
+			await rm(project, { recursive: true, force: true });
+		}
+	});
+
 	it("rearms all paused monitors without bash_id", async () => {
 		let resumedIds: readonly string[] | undefined;
 		const registry = new MonitorRegistry((event) => sink.push(event));

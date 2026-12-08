@@ -538,6 +538,7 @@ export function createPtyBashTool(ctx: TerminalToolContext) {
 						launcher: test.launcher,
 						cwd: testCwd,
 						executable: recognized?.executable,
+						script: recognized?.script,
 					});
 					cwd = testCwd;
 				} catch (error) {
