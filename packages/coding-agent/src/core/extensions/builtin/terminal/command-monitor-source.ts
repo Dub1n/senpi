@@ -5,6 +5,7 @@
  * wakes are paced by the notifier instead. Output stays in the runtime's bounded history; a record
  * holds at most one unfinished line.
  */
+import { SecretOutputRedactor } from "../../../tools/secret-output-redactor.ts";
 import { MonitorLineBuffer } from "./monitor-line-buffer.ts";
 import {
 	allocateMonitorId,
@@ -12,6 +13,7 @@ import {
 	type MonitorRecordBase,
 	type MonitorSourceHost,
 } from "./monitor-types.ts";
+import { formatTerminalToolOutput } from "./output-format.ts";
 import type { TerminalRuntimeSession } from "./runtime-session.ts";
 import { FIRE_BUDGET_WINDOW_MS, runawayPauseSummary } from "./shared.ts";
 import type { MonitorDurabilityClass } from "./terminal-manifest.ts";
@@ -218,6 +220,11 @@ export class CommandMonitorSource {
 		const code = exit?.exitCode;
 		const codeText = code === null || code === undefined ? "" : ` (exit code ${code})`;
 		const testSummary = record.runtime.testSummary;
+		let testOutput: string | undefined;
+		if (testSummary !== undefined) {
+			const redactor = new SecretOutputRedactor();
+			testOutput = formatTerminalToolOutput(redactor.push(record.runtime.fullOutput()) + redactor.finish()).text;
+		}
 		this.#host.emit(record, {
 			type: "summary",
 			id: record.id,
@@ -228,6 +235,7 @@ export class CommandMonitorSource {
 			// "killed at deadline" names the cause instead.
 			summary: exit?.timedOut ? `watcher killed at deadline (${status})` : `watcher ${status}${codeText}`,
 			...(testSummary === undefined ? {} : { testSummary }),
+			...(testOutput ? { testOutput } : {}),
 		});
 		this.#host.ended(record, exit?.timedOut ? "timeout" : exit?.cancelled ? "killed" : "exit", code ?? null);
 	}

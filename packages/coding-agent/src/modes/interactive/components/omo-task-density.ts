@@ -10,8 +10,9 @@ type OmoCard = DensityCardStructuredView;
 type OmoTaskDensityInput = {
 	readonly toolName: string;
 	readonly args: unknown;
-	readonly result: { readonly details?: unknown; readonly isError: boolean } | undefined;
+	readonly result: { readonly details?: unknown; readonly isError: boolean; readonly isPartial?: boolean } | undefined;
 	readonly earlierModel?: string;
+	readonly partialText?: string;
 };
 type OmoTaskDensityMember = Omit<OmoCard, "kind"> & { readonly kind: "task" };
 
@@ -47,17 +48,42 @@ export function omoTaskDensityCard(input: OmoTaskDensityInput): DensityCardView 
 
 /** Project recognized OmO tool results before structured Task items become display sections. */
 export function omoTaskDensityProjection(input: OmoTaskDensityInput): OmoTaskDensityProjection | undefined {
-	if (!input.result || !isRecord(input.args) || !isRecord(input.result.details)) return undefined;
+	if (!isRecord(input.args)) return undefined;
+	if (!input.result || !isRecord(input.result.details)) {
+		return input.toolName === "task" && (!input.result || input.result.isPartial)
+			? cardProjection(taskCallCard(input.args, input.partialText))
+			: undefined;
+	}
 	switch (input.toolName) {
 		case "task_send":
 			return cardProjection(messageCard(input.args, input.result.details, input.result.isError, input.earlierModel));
 		case "task_output":
 			return cardProjection(outputCard(input.args, input.result.details, input.result.isError, input.earlierModel));
 		case "task":
-			return taskCard(input.args, input.result.details, input.result.isError);
+			return (
+				taskCard(input.args, input.result.details, input.result.isError) ??
+				(input.result.isPartial ? cardProjection(taskCallCard(input.args, input.partialText)) : undefined)
+			);
 		default:
 			return undefined;
 	}
+}
+
+function taskCallCard(args: RecordValue, partialText?: string): OmoCard {
+	const details: DensityCardText[] = [];
+	const agent = text(args.subagent_type);
+	const prompt = text(args.task_summary) ?? text(args.description) ?? text(args.prompt);
+	if (prompt) details.push(span(`"${prompt}"`, "dim", true));
+	if (agent) details.push(span(agent));
+	if (args.run_in_background === true) details.push("background");
+	return {
+		format: "structured",
+		kind: "task",
+		heading: { details },
+		statusGlyph: "○",
+		body: partialText ? [{ type: "text", lines: partialText.split("\n") }] : [],
+		sections: [],
+	};
 }
 
 function cardProjection(card: OmoCard | undefined): OmoTaskDensityProjection | undefined {

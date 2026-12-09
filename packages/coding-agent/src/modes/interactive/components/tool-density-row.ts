@@ -107,6 +107,7 @@ export class ToolDensityRow implements Component {
 				readonly height: number;
 				readonly inset: number;
 				readonly renderInset: number;
+				readonly syntheticHeader?: true;
 				readonly members?: readonly {
 					readonly start: number;
 					readonly end: number;
@@ -165,7 +166,10 @@ export class ToolDensityRow implements Component {
 		const gutterLabel = foldWidth ? `${style.frame("╶─")} ` : "";
 		const summary =
 			foldedCard !== undefined
-				? [renderDensityCardSummary(foldedCard, style), ...(foldedCard.foldedDetails ?? [])]
+				? [
+						renderDensityCardSummary(foldedCard, style, false, tool?.summarySnapshot),
+						...(foldedCard.foldedDetails ?? []),
+					]
 				: "densityExpanded" in this.card
 					? this.card.renderDensitySummary(available, this.grouped)
 					: (this.card.renderNoticeDensitySummary(available) ?? [
@@ -210,8 +214,13 @@ export class ToolDensityRow implements Component {
 		densityCard = this.densityCard(width);
 		if (densityCard !== undefined) return this.renderDensityCard(width, densityCard);
 		let { start, end } = contentBounds(original);
+		const streaming =
+			"summarySnapshot" in this.card && this.card.summarySnapshot.pending ? this.card.summarySnapshot : undefined;
 		const renderInset =
-			width >= 8 && start < end && !stripTerminalSequences(original[start]).trimStart().startsWith("╭─") ? 3 : 0;
+			width >= 8 &&
+			(start < end ? !stripTerminalSequences(original[start]).trimStart().startsWith("╭─") : streaming !== undefined)
+				? 3
+				: 0;
 		if (renderInset) {
 			// Reserve frame columns before wrapping so the original renderer retains its
 			// text, image rows and mouse targets at narrow terminal widths.
@@ -220,7 +229,15 @@ export class ToolDensityRow implements Component {
 		}
 		const sourceInset = "summarySnapshot" in this.card ? this.card.summarySnapshot.contentInset : 0;
 		const inset = renderInset === 0 ? 0 : 2 + Math.max(0, 1 - sourceInset);
-		this.detailLayout = { original, start, height: end - start, inset, renderInset };
+		const syntheticHeader = renderInset !== 0 && streaming !== undefined;
+		this.detailLayout = {
+			original,
+			start,
+			height: end - start,
+			inset,
+			renderInset,
+			...(syntheticHeader ? { syntheticHeader: true } : {}),
+		};
 		const sources = getLineSources(original);
 		const style = this.cardStyle();
 		const paint = this.background;
@@ -234,21 +251,31 @@ export class ToolDensityRow implements Component {
 			const border =
 				renderInset === 0
 					? ""
-					: index === 0
+					: index === 0 && !syntheticHeader
 						? ` ${style.frame("╭─")}`
 						: ` ${style.frame("│")}${" ".repeat(Math.max(0, 1 - sourceInset))}`;
 			return applyBackgroundToLine(border + narrowLightning(line), width, paint, this.grouped ? "replace" : "fill");
 		});
+		if (syntheticHeader) {
+			body.unshift(
+				applyBackgroundToLine(
+					` ${style.frame("╭─")} ${renderToolSummary(width - 4, streaming, style)}`,
+					width,
+					paint,
+				),
+			);
+		}
 		if (renderInset) body.push(applyBackgroundToLine(` ${style.frame("╰─")}`, width, paint));
 		const lines = [...(this.first ? ["", blank] : []), ...body, ...(this.last ? [blank] : [])];
 		if (this.first) setLineSources(lines, [null, null]);
+		if (syntheticHeader) setLineSources(lines, [...(this.first ? [null, null] : []), null]);
 		if (this.last || renderInset) {
 			const mapping = [...(getLineSources(lines) ?? [])];
 			if (this.last) mapping[lines.length - 1] = null;
 			if (renderInset) mapping[lines.length - (this.last ? 2 : 1)] = null;
 			setLineSources(lines, mapping);
 		}
-		return copyLineSources(rows, lines, this.first ? 2 : 0, inset);
+		return copyLineSources(rows, lines, (this.first ? 2 : 0) + (syntheticHeader ? 1 : 0), inset);
 	}
 
 	private renderDensityCard(
@@ -271,7 +298,17 @@ export class ToolDensityRow implements Component {
 				paint,
 				this.grouped ? "replace" : "fill",
 			);
-		const frame = [renderHeading(` ${style.frame("╭─")} `, renderDensityCardSummary(view, style, true))];
+		const frame = [
+			renderHeading(
+				` ${style.frame("╭─")} `,
+				renderDensityCardSummary(
+					view,
+					style,
+					true,
+					"summarySnapshot" in this.card ? this.card.summarySnapshot : undefined,
+				),
+			),
+		];
 		const members: { start: number; end: number; member: number }[] = [];
 		const livePreview = "summarySnapshot" in this.card && this.card.summarySnapshot.pending;
 		const frameImages = "summarySnapshot" in this.card && this.card.summarySnapshot.stockReadImage;
@@ -419,21 +456,24 @@ export class ToolDensityRow implements Component {
 		let row: number;
 		if (expanded && detail) {
 			row = event.y - (this.first ? 2 : 0);
-			if (row < 0 || row >= detail.height) return undefined;
-			const y = detail.start + row;
-			const x = event.x - detail.inset;
-			const result =
-				x < 0
-					? undefined
-					: dispatchMouseEvent(this.card, {
-							...event,
-							x,
-							y,
-							width: event.width - detail.renderInset,
-							height: detail.original.length,
-						});
-			if (result) return result;
-			if (detail.original[y] === "" || getLineSources(detail.original)?.[y] === null) return undefined;
+			if (!(detail.syntheticHeader && row === 0)) {
+				const bodyRow = row - (detail.syntheticHeader ? 1 : 0);
+				if (bodyRow < 0 || bodyRow >= detail.height) return undefined;
+				const y = detail.start + bodyRow;
+				const x = event.x - detail.inset;
+				const result =
+					x < 0
+						? undefined
+						: dispatchMouseEvent(this.card, {
+								...event,
+								x,
+								y,
+								width: event.width - detail.renderInset,
+								height: detail.original.length,
+							});
+				if (result) return result;
+				if (detail.original[y] === "" || getLineSources(detail.original)?.[y] === null) return undefined;
+			}
 		} else {
 			row = event.y - (this.first ? 2 : 0);
 			if (row < 0 || row >= this.foldedHeight) return undefined;
@@ -501,7 +541,12 @@ function renderToolSummary(
 	const summary = toolDensitySummary(state);
 	const title = style.title({
 		name: summary.name,
-		detail: summary.name === undefined ? theme.fg("text", summary.detail) : summary.detail,
+		detail:
+			summary.name === undefined
+				? theme.fg("text", summary.detail)
+				: state.name === "eval"
+					? summary.detail
+					: summary.detail.replace(/^ · /u, " • "),
 	});
 	const marker = style.iconPrefix(rawDensityStatusGlyph(summary.status), summary.status);
 	const label = densityStatusLabel(summary.status);
@@ -521,17 +566,23 @@ function renderDensityCardSummary(
 	view: DensityCardView,
 	style: ReturnType<typeof densityCardStyle>,
 	expanded = false,
+	tool?: ToolExecutionComponent["summarySnapshot"],
 ): string {
+	const fallback = tool ? rawDensityStatusGlyph(toolDensitySummary(tool).status) : undefined;
 	if (view.format === "structured") {
 		return renderStructuredHeading(
-			{ ...view, heading: expanded ? (view.expandedHeading ?? view.heading) : view.heading },
+			{
+				...view,
+				heading: expanded ? (view.expandedHeading ?? view.heading) : view.heading,
+				statusGlyph: view.statusGlyph || (view.status === undefined ? fallback : undefined),
+			},
 			style,
 		);
 	}
 	const title = style.title({
 		name: view.name,
 		detail: expanded ? (view.expandedTitle ?? view.title) : view.title,
-		glyph: view.statusGlyph ?? rawDensityStatusGlyph(view.status),
+		glyph: view.statusGlyph || (view.status === undefined ? fallback : rawDensityStatusGlyph(view.status)),
 		status: view.status,
 	});
 	const status = densityStatusLabel(view.status);

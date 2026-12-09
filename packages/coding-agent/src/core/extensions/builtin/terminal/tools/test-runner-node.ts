@@ -15,6 +15,29 @@ const valueFlags = new Set([
 	"--test-timeout",
 ]);
 
+/** Decode literal quoted test filters, never replace shell evaluation with argv. */
+export function tokenizeNodeTestCommand(command: string): string[] | undefined {
+	if (!/^node(?: |$)/.test(command)) return undefined;
+	const token =
+		/(?:(--test-(?:name|skip)-pattern)(=| +)(?:"([^"$`\\!]*)"|'([^']*)')|([A-Za-z0-9_./:@%+=,*?-]+))(?= |$) */gy;
+	const args: string[] = [];
+	let end = 0;
+	for (let match = token.exec(command); match; match = token.exec(command)) {
+		end = token.lastIndex;
+		const [, flag, separator, doubleQuoted, singleQuoted, bare] = match;
+		if (bare !== undefined) {
+			if (
+				/[*?]/.test(bare) &&
+				(/^--test-(?:name|skip)-pattern=/.test(bare) || /^--test-(?:name|skip)-pattern$/.test(args.at(-1) ?? ""))
+			)
+				return undefined;
+			args.push(bare);
+		} else if (separator === "=") args.push(`${flag}=${doubleQuoted ?? singleQuoted ?? ""}`);
+		else if (flag !== undefined) args.push(flag, doubleQuoted ?? singleQuoted ?? "");
+	}
+	return end === command.length ? args : undefined;
+}
+
 /** Keep Node options that don't run scripts, select another reporter, or leave a watcher alive. */
 function operandsStart(args: readonly string[]): number | undefined {
 	let test = false;
@@ -41,7 +64,13 @@ export function recognizeNodeTestCommand(tokens: readonly string[], cwd: string)
 	if (command[0] !== "node") return undefined;
 	const args = command.slice(1);
 	const start = operandsStart(args);
-	if (start === undefined || args.slice(0, start).some((arg) => /[*?]/.test(arg))) return undefined;
+	if (start === undefined) return undefined;
+	for (let i = 0; i < start; i++) {
+		const arg = args[i] ?? "";
+		if (/^--test-(?:name|skip)-pattern(?:=|$)/.test(arg)) {
+			if (!arg.includes("=")) i++;
+		} else if (/[*?]/.test(arg)) return undefined;
+	}
 	return wrapped === undefined ? { args } : { args: wrapped.commandArgs, executable: wrapped.executable };
 }
 

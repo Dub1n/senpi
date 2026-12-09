@@ -25,6 +25,8 @@ export interface MonitorSummaryEvent {
 	readonly description: string;
 	readonly summary: string;
 	readonly testSummary?: TestSummary;
+	/** Bounded transcript evidence, separate from the filtered model wake. */
+	readonly testOutput?: string;
 }
 
 export type MonitorEvent = MonitorLineEvent | MonitorSummaryEvent;

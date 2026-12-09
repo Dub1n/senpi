@@ -1,3 +1,22 @@
+## 2026-12-09 - Keep evidence for attributed monitor completions
+
+### What changed
+
+- `packages/coding-agent/src/core/extensions/builtin/terminal/command-monitor-source.ts` snapshots and redacts the retained output when an attributed command settles; `packages/coding-agent/src/core/extensions/builtin/terminal/monitor-types.ts` and `packages/coding-agent/src/core/extensions/builtin/terminal/monitor-notify.ts` carry the bounded tail into transcript details without expanding the model wake.
+- `packages/coding-agent/src/core/extensions/builtin/terminal/tools/test-runner-node.ts` and `packages/coding-agent/src/core/extensions/builtin/terminal/tools/test-runner.ts` accept literal quoted Node name and skip filters without accepting shell expansion or composition.
+
+### Why
+
+- A completion should retain the output supporting its counts even when the line filter delivered no output. Quoted test selectors should not silently disable attribution.
+
+### Why an extension could not handle it
+
+- The terminal builtin owns the runner invocation, retained PTY output, and delivery of monitor completion events.
+
+### Expected merge conflict zones
+
+- Monitor settlement and the shared direct-runner command recognizer.
+
 ## 2026-12-08 - Attribute Node and QR-Clip runner test counts
 
 ### What changed

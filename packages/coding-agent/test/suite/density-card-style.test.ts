@@ -550,6 +550,31 @@ describe("semantic density card styling", () => {
 			}
 		});
 
+		it("frames an opaque streaming tool with an execution icon without eating its own content", () => {
+			const card = new ToolExecutionComponent(
+				"fixture_tool",
+				"streaming-custom",
+				{},
+				{},
+				{ label: "fixture details", renderCall: () => new Text("Opaque progress label", 0, 0) },
+				new TUI(new VirtualTerminal()),
+				process.cwd(),
+			);
+			try {
+				card.setExpanded(true);
+				const row = new ToolDensityRow(card, () => {});
+				row.setLayout(density === "grouped", true, true);
+				const rendered = row
+					.render(64)
+					.map(stripTerminalSequences)
+					.map((line) => line.trimEnd());
+				expect(rendered).toContain(" ╭─ ○ fixture_tool • fixture details · pending");
+				expect(rendered.some((line) => line.includes("│") && line.includes("Opaque progress label"))).toBe(true);
+			} finally {
+				card.dispose();
+			}
+		});
+
 		it.each(["eval list", "opaque extension"] as const)("preserves the muted %s frame", async (renderer) => {
 			const opaque = renderer === "opaque extension";
 			const card = new ToolExecutionComponent(

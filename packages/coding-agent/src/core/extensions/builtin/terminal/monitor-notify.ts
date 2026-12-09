@@ -226,7 +226,13 @@ export class MonitorNotifier {
 		);
 		const terminalTestCompletions = selected.flatMap((event) =>
 			event.type === "summary" && event.testSummary !== undefined
-				? [{ id: event.id, testSummary: event.testSummary, body: event.summary }]
+				? [
+						{
+							id: event.id,
+							testSummary: event.testSummary,
+							body: event.testOutput ? `${event.testOutput}\n${event.summary}` : event.summary,
+						},
+					]
 				: [],
 		);
 		const details = {

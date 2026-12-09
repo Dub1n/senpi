@@ -32,24 +32,27 @@ export class TerminalTestCompletion extends Text {
 		if (!Array.isArray(values)) return [];
 		return values.flatMap((value: unknown) => {
 			if (value === null || typeof value !== "object") return [];
-			return TerminalTestCompletion.fromDetail(value, Reflect.get(value, "body"), expanded) ?? [];
+			return TerminalTestCompletion.fromDetail(value, Reflect.get(value, "body"), expanded, true) ?? [];
 		});
 	}
 
-	private static fromDetail(value: unknown, content: unknown, expanded: boolean): TerminalTestCompletion | undefined {
+	private static fromDetail(
+		value: unknown,
+		content: unknown,
+		expanded: boolean,
+		monitor = false,
+	): TerminalTestCompletion | undefined {
 		if (value === null || typeof value !== "object") return undefined;
 		const id: unknown = Reflect.get(value, "id");
 		const summary = readTestSummary(Reflect.get(value, "testSummary"));
 		if (typeof id !== "string" || !/^bash_(?:c\d+_)?\d+$/.test(id) || summary === undefined) return undefined;
-		const sessionId = displayBashSessionId(id);
+		const identity = displayBashSessionId(id);
+		const counts = formatTestSummary(summary);
 		return new TerminalTestCompletion(
 			{
 				format: "structured",
 				kind: "bash-output",
-				heading: {
-					identity: sessionId,
-					description: `${sessionId} · ${formatTestSummary(summary)}`,
-				},
+				heading: { identity, ...(monitor ? { details: [counts] } : { description: `${identity} · ${counts}` }) },
 				status: summary.failed > 0 ? "failed" : "done",
 				body: typeof content === "string" ? [{ type: "text", lines: content.split("\n") }] : [],
 				sections: [],

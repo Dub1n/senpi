@@ -3,6 +3,7 @@ import { TerminalManager } from "../../src/core/extensions/builtin/terminal/mana
 import { MonitorRegistry } from "../../src/core/extensions/builtin/terminal/monitor-registry.ts";
 import type { TerminalToolContext } from "../../src/core/extensions/builtin/terminal/tools/context.ts";
 import { createMonitorTool } from "../../src/core/extensions/builtin/terminal/tools/monitor.ts";
+import { TerminalTestCompletion } from "../../src/modes/interactive/components/terminal-test-completion.ts";
 import { createNotifier, line, summary } from "./terminal-monitor-notify-harness.ts";
 
 describe("terminal monitor event delivery", () => {
@@ -152,11 +153,28 @@ describe("terminal monitor event delivery", () => {
 			description: "tests",
 			summary: "watcher exited_1 (exit code 1)",
 			testSummary,
+			testOutput: "Native runner evidence",
 		});
 		scheduler.advanceBy(10);
 
-		expect(sent.find(({ message }) => message.content.includes("watcher exited_1"))?.message).toMatchObject({
-			details: { terminalTestCompletions: [{ id: "bash_2", testSummary, body: "watcher exited_1 (exit code 1)" }] },
+		const delivery = sent.find(({ message }) => message.content.includes("watcher exited_1"));
+		if (!delivery) throw new Error("The test monitor completion was not delivered");
+		expect(delivery.message).toMatchObject({
+			content: expect.not.stringContaining("Native runner evidence"),
+			details: {
+				terminalTestCompletions: [
+					{ id: "bash_2", testSummary, body: "Native runner evidence\nwatcher exited_1 (exit code 1)" },
+				],
+			},
+		});
+		const completion = TerminalTestCompletion.fromMonitor(
+			{ ...delivery.message, role: "custom", timestamp: 0 },
+			true,
+		)[0];
+		expect(completion?.renderDensityCard()).toMatchObject({
+			kind: "bash-output",
+			heading: { identity: "2", details: ["1 failed, 2 passed"] },
+			body: [{ type: "text", lines: ["Native runner evidence", "watcher exited_1 (exit code 1)"] }],
 		});
 	});
 

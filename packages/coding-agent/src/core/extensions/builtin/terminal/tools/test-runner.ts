@@ -2,7 +2,7 @@ import type { PreparedTestRun } from "./spawn.ts";
 import { recognizeVitestCommand } from "./test-runner-contract.ts";
 import { prepareGoTestRun, recognizeGoTestCommand } from "./test-runner-go.ts";
 import { prepareGradleTestRun, recognizeGradleTestCommand } from "./test-runner-gradle.ts";
-import { prepareNodeTestRun, recognizeNodeTestCommand } from "./test-runner-node.ts";
+import { prepareNodeTestRun, recognizeNodeTestCommand, tokenizeNodeTestCommand } from "./test-runner-node.ts";
 import { preparePlaywrightRun, recognizePlaywrightCommand } from "./test-runner-playwright.ts";
 import { preparePytestRun, recognizePytestCommand } from "./test-runner-pytest.ts";
 import { prepareUnittestRun, recognizeUnittestCommand } from "./test-runner-unittest.ts";
@@ -61,15 +61,16 @@ export function testRunnerPermissionCommand(runner: TestRunner, launcher: unknow
 	return (launcher === "bun-script" ? adapter.wrappedPermissionCommand : undefined) ?? adapter.title;
 }
 
-/** Recognize only bare argv-like commands, never shell compositions or expansions. */
+/** Recognize argv-like commands without shell composition or expansion. */
 export function classifyTestRunnerCommand(command: string, cwd: string): TestRunnerRequest | undefined {
 	if (/[\u0000-\u001f\u007f]/.test(command)) return undefined;
-	const tokens = command.replace(/^ +| +$/g, "").split(/ +/);
-	// Only Node gets bare glob arguments; they are passed to its own test-file resolver.
-	if (tokens[0] === "node" && tokens.every((token) => /^[A-Za-z0-9_./:@%+=,*?-]+$/.test(token))) {
-		const invocation = recognizeNodeTestCommand(tokens, cwd);
+	const trimmed = command.replace(/^ +| +$/g, "");
+	const nodeTokens = tokenizeNodeTestCommand(trimmed);
+	if (nodeTokens !== undefined) {
+		const invocation = recognizeNodeTestCommand(nodeTokens, cwd);
 		if (invocation !== undefined) return { runner: "node", ...invocation };
 	}
+	const tokens = trimmed.split(/ +/);
 	if (tokens.some((token) => !/^[A-Za-z0-9_./:@%+=,-]+$/.test(token))) return undefined;
 	for (const runner of testRunnerNames) {
 		const invocation = adapters[runner].recognize(tokens, cwd);

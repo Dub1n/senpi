@@ -215,23 +215,45 @@ describe("terminal monitor tool", () => {
 		},
 	);
 
-	it("attributes a Node file glob to Bash and the corresponding one-shot monitor completion", async () => {
+	it("attributes a failed quoted Node filter to Bash, the monitor completion, and its log poll", async () => {
 		const project = await mkdtemp(join(tmpdir(), "terminal-node-summary-"));
 		try {
-			await writeFile(join(project, "contract.test.mjs"), 'import test from "node:test"; test("passes", () => {});');
+			await writeFile(
+				join(project, "contract.test.mjs"),
+				`import test from "node:test";
+test("fails as expected", () => {
+	console.log("oldest runner output");
+	for (let i = 0; i < 2010; i++) console.log("diagnostic", i);
+	console.log("AUTH_TOKEN=fixture-private-value");
+	throw Error("case witness");
+});`,
+			);
 			const projectContext = { ...ctx, cwd: project };
-			const command = "node --test *.test.mjs";
-			const testSummary = { version: 1, runner: "node", passed: 1, failed: 0, skipped: 0 };
+			const command = 'node --test --test-name-pattern="fails as expected" *.test.mjs';
+			const testSummary = { version: 1, runner: "node", passed: 0, failed: 1, skipped: 0 };
 			const result = await createPtyBashTool(projectContext).execute("node-bash", { command });
+			expect(result.isError).toBe(true);
 			expect(result.details).toMatchObject({ testSummary });
 
 			const ended = sink.waitFor((event) => event.type === "summary", "Node completion");
 			const monitor = await createMonitorTool(projectContext).execute("node-monitor", {
 				description: "Node",
 				command,
+				filter: "^NO_OUTPUT_WAKES$",
 			});
 			expect(monitor.isError).not.toBe(true);
-			expect(summaryEvent(await ended)).toMatchObject({ id: monitor.details?.bash_id, testSummary });
+			const id = monitor.details?.bash_id;
+			if (typeof id !== "string") throw new Error("Expected a monitor runtime id");
+			const summary = summaryEvent(await ended);
+			expect(summary).toMatchObject({ id, testSummary });
+			expect(summary.testOutput).toContain("case witness");
+			expect(summary.testOutput).toContain("[Showing lines");
+			expect(summary.testOutput).not.toContain("oldest runner output");
+			expect(summary.testOutput).not.toContain("fixture-private-value");
+			expect(sink.events.some((event) => event.type === "line" && event.id === id)).toBe(false);
+			const log = await createBashOutputTool(projectContext).execute("node-monitor-log", { bash_id: id });
+			expect(log.details).toMatchObject({ testSummary });
+			expect(firstText(log)).toContain("case witness");
 		} finally {
 			await rm(project, { recursive: true, force: true });
 		}

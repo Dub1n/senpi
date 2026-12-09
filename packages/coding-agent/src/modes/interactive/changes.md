@@ -1,3 +1,23 @@
+## 2026-12-09 - Preserve streaming tool headings and Monitor identity
+
+### What changed
+
+- `packages/coding-agent/src/modes/interactive/components/omo-task-density.ts` and `packages/coding-agent/src/modes/interactive/components/tool-execution.ts` project Task calls before the typed result exists, with a status icon, an italic quoted task summary and separate background metadata.
+- `packages/coding-agent/src/modes/interactive/components/tool-density-row.ts` supplies the icon and semantic header for expanded, streaming opaque tool rows while keeping renderer content under the header.
+- `packages/coding-agent/src/modes/interactive/components/terminal-test-completion.ts` renders the Bash name and session number beside attributed Monitor counts, preserving existing Bash group attachment.
+
+### Why
+
+- Open cards should identify the tool before execution settles, and completion notices should identify which Bash session produced the result.
+
+### Why an extension could not handle it
+
+- The same transcript host controls card chrome and fold layout for live and persisted content.
+
+### Expected merge conflict zones
+
+- Dense tool frame fallbacks and Monitor completion headings.
+
 ## 2026-12-07 - Frame previously unformatted transcript notices
 
 ### What changed

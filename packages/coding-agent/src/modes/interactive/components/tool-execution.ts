@@ -206,8 +206,12 @@ export class ToolExecutionComponent extends Container {
 		const taskView = omoTaskDensityCard({
 			toolName: this.identity.toolName,
 			args: this.args,
-			result: this.result,
+			result: this.result ? { ...this.result, isPartial: this.isPartial } : undefined,
 			earlierModel: this.denseEarlierModel,
+			partialText:
+				this.identity.toolName === "task" && this.result && this.isPartial && options.expanded
+					? getTextOutput(this.result, this.showImages)
+					: undefined,
 		});
 		if (taskView !== undefined) return taskView;
 		if (this.identity.toolName === "bash" && !this.isPartial && this.result) {
@@ -249,11 +253,11 @@ export class ToolExecutionComponent extends Container {
 			const output = createToolResultFallback(state.result, state.showImages);
 			const { name, detail } = toolDensitySummary(this.summarySnapshot);
 			return {
-				format: "structured",
 				kind: "tool",
-				heading: { description: name === undefined ? detail : `${name}${detail}` },
+				name,
+				title: name === undefined ? detail : detail.replace(/^ · /u, " • "),
 				status: this.executionStarted ? "running" : "pending",
-				body: output ? [{ type: "rich", render: (available) => output.render(available) }] : [],
+				renderContent: (available) => output?.render(available) ?? [],
 				sections: [],
 			};
 		}

@@ -1,5 +1,6 @@
-import { stripTerminalSequences } from "@earendil-works/pi-tui";
+import { stripTerminalSequences, TUI } from "@earendil-works/pi-tui";
 import { fauxAssistantMessage, type JsonObject } from "@earendil-works/pi-ai";
+import xterm from "@xterm/headless";
 import { beforeAll, describe, expect, it } from "vitest";
 import { SESSION_CONTROL_DELIVERY_TYPE } from "../../src/core/extensions/session-control-types.ts";
 import {
@@ -8,7 +9,9 @@ import {
 } from "../../src/modes/interactive/components/omo-task-density.ts";
 import { ExplorationTranscriptContainer } from "../../src/modes/interactive/components/exploration-transcript-container.ts";
 import { ToolDensityRow, type DensityCardSource } from "../../src/modes/interactive/components/tool-density-row.ts";
+import { ToolExecutionComponent } from "../../src/modes/interactive/components/tool-execution.ts";
 import { initTheme } from "../../src/modes/interactive/theme/theme.ts";
+import { VirtualTerminal } from "../../../tui/test/virtual-terminal.ts";
 import { explorationSurface, invoke } from "./exploration-surface-harness.ts";
 
 const width = 48;
@@ -470,6 +473,60 @@ describe("OmO tool density cards", () => {
 			pad(""),
 		]);
 	});
+
+	it.each(["args only", "untyped partial result"] as const)(
+		"renders a semantic Task heading during streaming ($situation)",
+		async (situation) => {
+			const args = {
+				prompt: "Long private instruction that does not belong in the title",
+				task_summary: "Inspect the background task",
+				category: "deep-low",
+				run_in_background: true,
+			};
+			const card = new ToolExecutionComponent(
+				"task",
+				"streaming-task-heading",
+				args,
+				{},
+				undefined,
+				new TUI(new VirtualTerminal()),
+				process.cwd(),
+			);
+			try {
+				if (situation === "untyped partial result") {
+					card.updateResult(
+						{
+							content: [{ type: "text", text: "Live progress witness" }],
+							details: { progress: "starting" },
+							isError: false,
+						},
+						true,
+					);
+				}
+				card.setExpanded(true);
+				const row = new ToolDensityRow(card, () => {});
+				row.setLayout(true, true, true);
+				const lines = row.render(80);
+				const rendered = lines.map(stripTerminalSequences);
+				expect(
+					rendered.some((line) => line.startsWith(' ╭─ ○ task • "Inspect the background task" · background')),
+					rendered.join("\n"),
+				).toBe(true);
+				const heading = rendered.findIndex((line) => line.includes('task • "Inspect'));
+				if (situation === "untyped partial result") expect(rendered.join("\n")).toContain("Live progress witness");
+				const terminal = new xterm.Terminal({ cols: 81, rows: 8, allowProposedApi: true });
+				try {
+					await new Promise<void>((resolve) => terminal.write(lines[heading], resolve));
+					const cell = terminal.buffer.active.getLine(0)?.getCell(rendered[heading].indexOf("Inspect"));
+					expect(Boolean(cell?.isItalic())).toBe(true);
+				} finally {
+					terminal.dispose();
+				}
+			} finally {
+				card.dispose();
+			}
+		},
+	);
 
 	it("falls back for unrecognized producer details", () => {
 		for (const result of [

@@ -24,6 +24,37 @@ test("failed case", () => { throw new Error("fixture failure"); });`,
 }
 
 describe("Node test-runner attribution", () => {
+	it.each([
+		'node --test --test-name-pattern="failed case" b.test.mjs',
+		"node --test --test-name-pattern 'failed.*case' b.test.mjs",
+	])("attaches native counts to a failed run selected by a quoted filter: %s", async (command) => {
+		const cwd = mkdtempSync(join(tmpdir(), "senpi-node-filter-"));
+		try {
+			nodeCases(cwd);
+			const invocation = classifyTestRunnerCommand(command, cwd);
+			if (!invocation) throw new Error("Quoted Node filter was not attributed");
+			const run = await prepareTestRun(invocation.runner, invocation.args, cwd, invocation);
+			try {
+				const result = spawnSync(run.command, run.args, {
+					cwd,
+					encoding: "utf8",
+					timeout: 10_000,
+					env: run.environment?.(process.env) ?? process.env,
+				});
+				expect(result.error).toBeUndefined();
+				expect(result.status).toBe(1);
+				expect(result.stdout).toContain("fixture failure");
+				expect(
+					run.finish({ exitCode: result.status, signal: result.signal, timedOut: false, cancelled: false }),
+				).toEqual({ version: 1, runner: "node", passed: 0, failed: 1, skipped: 0 });
+			} finally {
+				run.dispose();
+			}
+		} finally {
+			rmSync(cwd, { recursive: true, force: true });
+		}
+	});
+
 	it.each(["node --test *.test.mjs", "npm test", "npm run test:profile:metrics"])(
 		"uses the final summary and preserves the ordinary reporter for %s",
 		async (command) => {
@@ -77,6 +108,10 @@ describe("Node test-runner attribution", () => {
 		"node --test *.test.mjs && echo done",
 		"node --import ts* --test a.test.mjs",
 		"node script.mjs --test",
+		'node --test --test-name-pattern="$(echo fail)" b.test.mjs',
+		'node --test --test-name-pattern="failed case" b.test.mjs; true',
+		'node --test --test-name-pattern="failed case"suffix b.test.mjs',
+		"node --test --test-name-pattern=fail* b.test.mjs",
 	])("leaves %s on the ordinary command path", (command) => {
 		expect(classifyTestRunnerCommand(command, process.cwd())).toBeUndefined();
 	});
