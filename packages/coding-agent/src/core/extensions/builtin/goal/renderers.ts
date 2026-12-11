@@ -187,7 +187,7 @@ function statusGlyph(status: GoalStatus): string {
 		case "active":
 			return "●";
 		case "paused":
-			return "◌";
+			return "Ⅱ";
 		case "blocked":
 			return "■";
 		case "complete":

@@ -1,3 +1,21 @@
+## 2026-12-11 - Use the play icon for loop wakes
+
+### What changed
+
+- `packages/coding-agent/src/core/extensions/builtin/loop/index.ts` uses the play icon for both folded streak and delivered loop wake cards in dense modes.
+
+### Why
+
+- A loop wake should share the same play icon as other wake cards.
+
+### Why an extension could not handle it
+
+- The loop builtin emits these semantic card headings.
+
+### Expected merge conflict zones
+
+- Loop tick notice rendering.
+
 ## 2026-12-07 - Frame loop ticks in dense transcripts
 
 ### What changed

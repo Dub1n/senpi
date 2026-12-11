@@ -1,3 +1,24 @@
+## 2026-12-11 - Combine consecutive usage-limit status notices
+
+### What changed
+
+- `packages/coding-agent/src/modes/interactive/components/assistant-render-descriptors.ts` and `packages/coding-agent/src/modes/interactive/components/assistant-message.ts` carry provider limit details from the assistant failure into the dense transcript without changing the Default error text.
+- `packages/coding-agent/src/modes/interactive/components/usage-limit-status.ts` and `packages/coding-agent/src/modes/interactive/components/exploration-transcript-container.ts` show one foldable status per adjacent run, preserve distinct guidance, and refresh the remaining minutes from the reset time. Later reset and plan values replace earlier ones for the same provider or model.
+- `packages/coding-agent/src/modes/interactive/components/notification-card.ts` uses a play glyph for the session-resumed status. `packages/coding-agent/src/modes/interactive/interactive-mode.ts` selects that status on a successful resume and cancels the countdown when the interactive session stops.
+
+### Why
+
+- Repeated usage-limit errors obscure the transcript and may drop information that was present only on the first refusal. A time remaining label must reflect the remaining time, not the duration when the refusal arrived.
+- Resuming is a distinct action from an informational notice.
+
+### Why an extension could not handle it
+
+- The transcript host controls the live and replayed assistant error rows, adjacency, folds, and redraws.
+
+### Expected merge conflict zones
+
+- Assistant error row projection, dense transcript adjacency and lifecycle, and resume status notification creation.
+
 ## 2026-12-09 - Preserve streaming tool headings and Monitor identity
 
 ### What changed

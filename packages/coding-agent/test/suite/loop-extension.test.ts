@@ -15,6 +15,8 @@ import type { LoopTimerPort } from "../../src/core/extensions/builtin/loop/sched
 import { loopStateFilePath, writeLoopState } from "../../src/core/extensions/builtin/loop/store.ts";
 import type { LoopState, LoopStoreRef } from "../../src/core/extensions/builtin/loop/types.ts";
 import type { ExtensionAPI, ExtensionContext } from "../../src/core/extensions/types.ts";
+import type { CustomEntry } from "../../src/core/session-manager.ts";
+import { CustomEntryComponent } from "../../src/modes/interactive/components/custom-entry.ts";
 import { initTheme, theme } from "../../src/modes/interactive/theme/theme.ts";
 
 const MINUTE = 60_000;
@@ -816,19 +818,20 @@ describe("loop extension noop folding", () => {
 		const lastFolded = folded[folded.length - 1];
 		expect(lastFolded.noopStreak).toBe(2);
 		expect(lastFolded.folded).toBe(true);
-		const rendered = renderLoopTickEntry(
-			{
-				type: "custom",
-				id: "entry-folded",
-				parentId: null,
-				timestamp: "2026-08-18T00:00:00.000Z",
-				customType: LOOP_TICK_ENTRY_TYPE,
-				data: lastFolded,
-			},
-			{ expanded: false },
-			theme,
-		);
+		const foldedEntry: CustomEntry<LoopTickEntryData> = {
+			type: "custom",
+			id: "entry-folded",
+			parentId: null,
+			timestamp: "2026-08-18T00:00:00.000Z",
+			customType: LOOP_TICK_ENTRY_TYPE,
+			data: lastFolded,
+		};
+		const rendered = renderLoopTickEntry(foldedEntry, { expanded: false }, theme);
 		expect(rendered?.render(80).join("\n")).toContain("2 loop ticks with no actionable change");
+		const foldedCard = new CustomEntryComponent(foldedEntry, (_entry, options, activeTheme) =>
+			renderLoopTickEntry(foldedEntry, options, activeTheme),
+		);
+		expect(foldedCard.renderDensityCard(80, { grouped: true })?.statusGlyph).toBe("▶");
 
 		// A non-noop schedule resets the streak, so the next tick renders unfolded.
 		await f.controller.scheduleWakeup({
@@ -849,6 +852,18 @@ describe("loop extension noop folding", () => {
 		const latest = after[after.length - 1];
 		expect(latest.noopStreak).toBe(0);
 		expect(latest.folded).toBe(false);
+		const unfoldedEntry: CustomEntry<LoopTickEntryData> = {
+			type: "custom",
+			id: "entry-unfolded",
+			parentId: null,
+			timestamp: "2026-08-18T00:01:00.000Z",
+			customType: LOOP_TICK_ENTRY_TYPE,
+			data: latest,
+		};
+		const unfoldedCard = new CustomEntryComponent(unfoldedEntry, (_entry, options, activeTheme) =>
+			renderLoopTickEntry(unfoldedEntry, options, activeTheme),
+		);
+		expect(unfoldedCard.renderDensityCard(80, { grouped: true })?.statusGlyph).toBe("▶");
 	});
 });
 

@@ -2,6 +2,7 @@ import { stripTerminalSequences, visibleWidth } from "@earendil-works/pi-tui";
 import { beforeAll, expect, it } from "vitest";
 import type { TerminalBackgroundAgeEvent } from "../../src/core/extensions/builtin/monitor-state-event.ts";
 import { createCompactionSummaryMessage } from "../../src/core/messages.ts";
+import { toolCardIconOverride } from "../../src/core/tool-card-icons.ts";
 import { CompactionSummaryMessageComponent } from "../../src/modes/interactive/components/compaction-summary-message.ts";
 import { NotificationCard, type NotificationKind } from "../../src/modes/interactive/components/notification-card.ts";
 import { SystemPromptStatus } from "../../src/modes/interactive/components/system-prompt-status.ts";
@@ -37,6 +38,26 @@ it.each([
 		expect(card.render(WIDTH)).toEqual(original);
 	},
 );
+
+it("uses a distinct resumed icon in dense status and adds it to Default only when overridden", () => {
+	const card = new NotificationCard("resumed", "resumed session", {
+		defaultText: () => theme.fg("dim", "resumed session"),
+	});
+	const original = card.render(WIDTH);
+
+	expect(stripTerminalSequences(original[0] ?? "").trim()).toBe("resumed session");
+	expect(card.renderDensitySummary(WIDTH, false)).toEqual(["▶ status • resumed session"]);
+
+	card.setToolCardIconOverrides({ system: "◆", "system.resumed": "✓" });
+	expect(stripTerminalSequences(card.render(WIDTH)[0] ?? "").trim()).toBe("✓ resumed session");
+	expect(card.renderDensityCard(WIDTH, { grouped: true }).statusGlyph).toBe("▶");
+
+	expect(toolCardIconOverride({ system: "◆", "system.resumed": "✓" }, "system", "▶")).toBe("✓");
+	expect(toolCardIconOverride({ system: "◆", "system.usage-limit": "△" }, "system", "■")).toBe("△");
+
+	card.setToolCardIconOverrides(undefined);
+	expect(card.render(WIDTH)).toEqual(original);
+});
 
 it("keeps the expanded compaction body and restores the exact heading when cleared", () => {
 	const card = new CompactionSummaryMessageComponent(

@@ -17,6 +17,7 @@ import { AssistantDensityCard } from "./assistant-density-card.ts";
 import type { AssistantDensityCardDescriptor } from "./assistant-density-card.ts";
 import { createMarkdownTransform } from "./markdown-transform.ts";
 import { createBoundedRenderSignature } from "./render-signature.ts";
+import { UsageLimitNotice } from "./usage-limit-status.ts";
 import type { DensityCardDisplay } from "./density-card-style.ts";
 import {
 	type ProviderNativeWebSearchDetails,
@@ -197,7 +198,9 @@ export class AssistantMessageComponent extends Container {
 	getDensityChildren(grouped: boolean): readonly Component[] {
 		const cached = this.densityProjection;
 		if (cached?.revision === this.revision && cached.grouped === grouped) return cached.children;
-		const hasDensityCard = this.renderDescriptors.some((descriptor) => descriptor.densityCard);
+		const hasDensityCard = this.renderDescriptors.some(
+			(descriptor) => descriptor.densityCard || descriptor.usageLimit,
+		);
 		if (!hasDensityCard) {
 			this.densityCards.clear();
 			this.densityCardExpandedOverrides.clear();
@@ -254,6 +257,7 @@ export class AssistantMessageComponent extends Container {
 			if (descriptor.kind === "provider-native-body" || descriptor.kind === "handoff-body") {
 				continue;
 			}
+			if (descriptor.kind === "spacer" && this.renderDescriptors[index + 1]?.usageLimit) continue;
 			if (
 				grouped &&
 				descriptor.kind === "spacer" &&
@@ -342,7 +346,12 @@ export class AssistantMessageComponent extends Container {
 			const next = descriptors[divergentIndex];
 			const child = this.contentContainer.children[divergentIndex];
 			if (!previous || !next || !child || previous.kind !== next.kind) break;
-			if (previous.text !== next.text) {
+			if (next.usageLimit && child instanceof UsageLimitNotice) {
+				child.report = next.usageLimit;
+				child.setText(next.text);
+			} else if (previous.usageLimit || next.usageLimit) {
+				break;
+			} else if (previous.text !== next.text) {
 				if ((next.kind === "text-md" || next.kind === "thinking-md") && child instanceof Markdown) {
 					child.setText(next.text);
 				} else break;
@@ -387,7 +396,9 @@ export class AssistantMessageComponent extends Container {
 			case "thinking-label":
 				return this.withThinkingToggle(new Text(descriptor.text, this.outputPad, 0), descriptor);
 			case "error-text":
-				return new Text(descriptor.text, this.outputPad, 0);
+				return descriptor.usageLimit
+					? new UsageLimitNotice(descriptor.text, this.outputPad, descriptor.usageLimit)
+					: new Text(descriptor.text, this.outputPad, 0);
 			case "provider-native-summary":
 				return new Text(descriptor.text, 1, 0);
 			case "provider-native-body":
@@ -441,7 +452,7 @@ export class AssistantMessageComponent extends Container {
 			thinkingVisibilityOverrides: [...this.thinkingVisibilityOverrides],
 			handoffOpenOverrides: [...this.handoffOpenOverrides],
 			expanded: this.expanded,
-			errorState: [message.diagnostics, message.errorMessage],
+			errorState: [message.diagnostics, message.errorMessage, message.errorCause, message.providerDiagnostic],
 			stopReason: message.stopReason,
 		});
 	}

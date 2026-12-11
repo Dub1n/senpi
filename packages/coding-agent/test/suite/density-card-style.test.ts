@@ -209,7 +209,7 @@ describe("semantic density card styling", () => {
 		it("colors the status name without coloring its resumed-session detail", async () => {
 			const color = parseColor("#7cbddb");
 			const row = new ToolDensityRow(
-				new NotificationCard("info", "resumed session"),
+				new NotificationCard("resumed", "resumed session"),
 				() => {},
 				() => ({
 					colorFrames: false,
@@ -221,7 +221,7 @@ describe("semantic density card styling", () => {
 			row.setLayout(density === "grouped", true, true);
 			const rows = row.render(width);
 			const heading = stripTerminalSequences(rows[2]);
-			expect(heading.trim()).toBe("╶─ i status • resumed session");
+			expect(heading.trim()).toBe("╶─ ▶ status • resumed session");
 			using terminal = await terminalRows(rows);
 			using swatches = await terminalRows([
 				styleText("N", { fg: color }, theme.getColorMode()),

@@ -6332,7 +6332,7 @@ export class InteractiveMode {
 	 * If multiple status messages are emitted back-to-back (without anything else being added to the chat),
 	 * we update the previous status line instead of appending new ones to avoid log spam.
 	 */
-	private showStatus(message: string, kind?: "system-prompt" | "hot-reload"): void {
+	private showStatus(message: string, kind?: "system-prompt" | "hot-reload" | "resumed"): void {
 		const children = this.chatContainer.children;
 		// While a turn streams, a notice goes above the live message, like a custom entry does. Appended
 		// after it, a notice taller than the screen pushed the live output above the viewport, and every
@@ -6346,10 +6346,14 @@ export class InteractiveMode {
 		const text =
 			kind === "system-prompt"
 				? new SystemPromptStatus(message)
-				: new NotificationCard(kind === "hot-reload" ? "hot-reload" : "info", message, {
-						body: kind === "hot-reload" ? message.slice("Hot-reload deferred: ".length) : message,
-						defaultText: () => theme.fg("dim", message),
-					});
+				: new NotificationCard(
+						kind === "hot-reload" ? "hot-reload" : kind === "resumed" ? "resumed" : "info",
+						message,
+						{
+							body: kind === "hot-reload" ? message.slice("Hot-reload deferred: ".length) : message,
+							defaultText: () => theme.fg("dim", message),
+						},
+					);
 
 		if (last && secondLast && last === this.lastStatusText && secondLast === this.lastStatusSpacer) {
 			children[end - 1] = text;
@@ -9337,6 +9341,7 @@ export class InteractiveMode {
 			const switchTimings = formatTimings("switch");
 			this.showStatus(
 				switchTimings === undefined ? "resumed session" : `resumed session | switch timings: ${switchTimings}`,
+				"resumed",
 			);
 			return result;
 		} catch (error: unknown) {
@@ -9362,7 +9367,7 @@ export class InteractiveMode {
 								this.sessionManager.getSessionId(),
 							);
 				if (warning !== undefined) this.showWarning(warning);
-				this.showStatus("resumed session in current cwd");
+				this.showStatus("resumed session in current cwd", "resumed");
 				return result;
 			}
 			return this.handleFatalRuntimeError("Failed to resume session", error);
@@ -10732,6 +10737,7 @@ export class InteractiveMode {
 		InteractiveMode.restoreCompactionEscapeOverride(this);
 		this.streamingReveal.stop();
 		this.toolResultReveal.stop();
+		this.chatContainer.stopUsageLimitCountdown();
 		this.disposeActiveSelector();
 		if (this.settingsManager.getShowTerminalProgress()) {
 			this.ui.terminal.setProgress(false);

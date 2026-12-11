@@ -1,3 +1,22 @@
+## 2026-12-11 - Give Goal wait and wake distinct icons
+
+### What changed
+
+- `packages/coding-agent/src/core/extensions/builtin/goal/cache-warm-renderer.ts` uses pause for dense wait cards and play for dense wake cards.
+- `packages/coding-agent/src/core/extensions/builtin/goal/renderers.ts` uses pause for paused goals, including stale-stopped goals that display as paused.
+
+### Why
+
+- Paused and resumed states should be recognizable without reading their full captions.
+
+### Why an extension could not handle it
+
+- The Goal builtin owns the notice and goal status renderers.
+
+### Expected merge conflict zones
+
+- Goal status glyphs and cache-warm notice headings.
+
 ## 2026-11-27 - Honor Goal wait and wake icons in Default
 
 ### What changed

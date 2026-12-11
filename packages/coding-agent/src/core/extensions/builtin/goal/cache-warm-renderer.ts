@@ -22,7 +22,7 @@ export const renderGoalCacheWarmupEntry: EntryRenderer<GoalCacheWarmupEntryData>
 		expandedLine: expandedLine(data),
 		densityCard: {
 			kind: data.phase === "scheduled" ? "wait" : "wake",
-			statusGlyph: "↯",
+			statusGlyph: data.phase === "scheduled" ? "Ⅱ" : "▶",
 			heading: {
 				details: [
 					...(validIteration(data.iteration) === undefined ? [] : [`iteration ${data.iteration}`]),

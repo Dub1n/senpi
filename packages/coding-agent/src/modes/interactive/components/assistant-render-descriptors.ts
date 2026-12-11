@@ -12,6 +12,7 @@ import { theme } from "../theme/theme.ts";
 import { type HandoffSegment, splitHandoffBlocks } from "./handoff-fold.ts";
 import { type AssistantDensityCardDescriptor, describeProviderNative } from "./assistant-density-card.ts";
 import { type DensityCardDisplay, densityCardHeading, densityCardStyle } from "./density-card-style.ts";
+import { usageLimitReport } from "./usage-limit-status.ts";
 
 type AssistantRenderDescriptorKind =
 	| "spacer"
@@ -28,6 +29,7 @@ export type AssistantRenderDescriptor = {
 	readonly kind: AssistantRenderDescriptorKind;
 	readonly text: string;
 	readonly densityCard?: AssistantDensityCardDescriptor;
+	readonly usageLimit?: ReturnType<typeof usageLimitReport>;
 	/** Index of the thinking run this label/body belongs to; set only for thinking descriptors. */
 	readonly thinkingRun?: number;
 	/** Index of the handoff block this fold line/body belongs to; set only for handoff descriptors. */
@@ -208,8 +210,8 @@ export function createAssistantRenderDescriptors(
 	if (suppressDone) {
 		while (descriptors.at(-1)?.kind === "spacer") descriptors.pop();
 	}
-	const addError = (text: string): void => {
-		descriptors.push(SPACER_DESCRIPTOR, { kind: "error-text", text: theme.fg("error", text) });
+	const addError = (text: string, usageLimit?: ReturnType<typeof usageLimitReport>): void => {
+		descriptors.push(SPACER_DESCRIPTOR, { kind: "error-text", text: theme.fg("error", text), usageLimit });
 	};
 	switch (message.stopReason) {
 		case "length":
@@ -250,11 +252,11 @@ export function createAssistantRenderDescriptors(
 							? ""
 							: " Use /model to choose another provider."
 					: "";
-			addError(
+			const text =
 				described === undefined
 					? `Error: ${interactiveErrorText(stripTurnRetrySuppressionPrefix(message.errorMessage ?? "")) || "Unknown error"}`
-					: `${described}${commandHint}`,
-			);
+					: `${described}${commandHint}`;
+			addError(text, usageLimitReport(message, text));
 			break;
 		}
 		case "pending":

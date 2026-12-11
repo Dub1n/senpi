@@ -41,7 +41,7 @@ export const toolCardIconGroups: readonly IconGroup[] = [
 		label: "Goal",
 		variants: [
 			{ id: "goal.active", label: "Active", defaultGlyph: "●" },
-			{ id: "goal.paused", label: "Paused", defaultGlyph: "◌" },
+			{ id: "goal.paused", label: "Paused", defaultGlyph: "Ⅱ" },
 			{ id: "goal.blocked", label: "Blocked", defaultGlyph: "■" },
 			{ id: "goal.complete", label: "Completed", defaultGlyph: "✓" },
 			{ id: "goal.cache-warm", label: "Cache warm", defaultGlyph: "↯" },
@@ -83,7 +83,9 @@ export const toolCardIconGroups: readonly IconGroup[] = [
 			{ id: "system.info", label: "Information", defaultGlyph: "i" },
 			{ id: "system.warning", label: "Warning", defaultGlyph: "!" },
 			{ id: "system.error", label: "Error", defaultGlyph: "×" },
+			{ id: "system.usage-limit", label: "Usage limit", defaultGlyph: "■" },
 			{ id: "system.deferred", label: "Hot reload deferred", defaultGlyph: "Ⅱ" },
+			{ id: "system.resumed", label: "Session resumed", defaultGlyph: "▶" },
 		],
 	},
 	single("task", "Task started", "+"),
@@ -109,8 +111,8 @@ export const toolCardIconGroups: readonly IconGroup[] = [
 		],
 	},
 	single("viewed", "Viewed", "✓"),
-	single("wait", "Wait", "↯"),
-	single("wake", "Wake", "↯"),
+	single("wait", "Wait", "Ⅱ"),
+	single("wake", "Wake", "▶"),
 ];
 
 const roles = new Set(toolCardIconGroups.flatMap(({ variants }) => variants.map(({ id }) => id)));
@@ -182,7 +184,7 @@ export function toolCardIconOverride(
 		switch (glyph) {
 			case "●":
 				return overrides["goal.active"];
-			case "◌":
+			case "Ⅱ":
 				return overrides["goal.paused"];
 			case "■":
 				return overrides["goal.blocked"];
@@ -200,8 +202,12 @@ export function toolCardIconOverride(
 				return overrides["system.warning"];
 			case "×":
 				return overrides["system.error"];
+			case "■":
+				return overrides["system.usage-limit"];
 			case "Ⅱ":
 				return overrides["system.deferred"];
+			case "▶":
+				return overrides["system.resumed"];
 		}
 	}
 	if (kind === "edit" || kind === "write") return overrides.edited;

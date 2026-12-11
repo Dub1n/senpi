@@ -89,9 +89,9 @@ it.each([
 });
 
 it.each([
-	{ phase: "scheduled", role: "wait", icon: "猫" },
-	{ phase: "resumed", role: "wake", icon: "◆" },
-] as const)("replaces the Goal $role lightning glyph with its own override", ({ phase, role, icon }) => {
+	{ phase: "scheduled", role: "wait", icon: "猫", denseGlyph: "Ⅱ" },
+	{ phase: "resumed", role: "wake", icon: "◆", denseGlyph: "▶" },
+] as const)("replaces the Goal $role lightning glyph with its own override", ({ phase, role, icon, denseGlyph }) => {
 	const entry: CustomEntry<GoalCacheWarmupEntryData> = {
 		type: "custom",
 		id: "warm-entry",
@@ -110,7 +110,7 @@ it.each([
 		{
 			before: `⚡ Cache-warm ${role}`,
 			after: `${icon} Cache-warm ${role}`,
-			denseGlyph: "↯",
+			denseGlyph,
 		},
 	);
 });

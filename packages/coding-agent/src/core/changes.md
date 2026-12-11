@@ -1,3 +1,21 @@
+## 2026-12-11 - Configure status play, pause and usage-limit icons
+
+### What changed
+
+- `packages/coding-agent/src/core/tool-card-icons.ts` gives session resume and usage-limit statuses independent icon overrides and updates the paused-goal, wait and wake defaults.
+
+### Why
+
+- The settings previews and configured roles should match the default glyphs in dense transcript cards.
+
+### Why an extension could not handle it
+
+- The host owns the icon roles, settings validation and override routing.
+
+### Expected merge conflict zones
+
+- System and goal icon variants.
+
 ## 2026-12-05 - Configure the dense MCP tool icon
 
 ### What changed

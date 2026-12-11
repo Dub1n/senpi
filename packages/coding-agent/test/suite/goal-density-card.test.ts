@@ -83,6 +83,25 @@ describe("goal density card", () => {
 		]);
 	});
 
+	it("uses the pause glyph in Default and dense goal cards", () => {
+		initTheme("dark");
+		const component = renderGoalToolResult(
+			{
+				content: [{ type: "text", text: "recorded paused goal" }],
+				details: { goal: snapshot({ status: "paused" }) },
+			},
+			{ expanded: false, isPartial: false },
+			theme,
+		);
+		const { card, row } = densityRow(component);
+
+		expect(component.render(width).map(stripTerminalSequences).join("\n")).toContain("Ⅱ paused");
+		expect(row.render(width).map(stripTerminalSequences).join("\n")).toContain("Ⅱ goal • paused");
+		expect(card.renderDensityCard?.(width, { grouped: true, expanded: false })).toMatchObject({
+			statusGlyph: "Ⅱ",
+		});
+	});
+
 	it("keeps a recorded blocked goal distinct from a failed update", () => {
 		initTheme("dark");
 		const component = renderGoalToolResult(

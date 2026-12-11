@@ -54,6 +54,7 @@ import { theme } from "../theme/theme.ts";
 import { TranscriptNotice } from "./transcript-notice.ts";
 import { SystemPromptStatus } from "./system-prompt-status.ts";
 import { TranscriptStatusText } from "./themed-text.ts";
+import { UsageLimitNotice, UsageLimitStatus } from "./usage-limit-status.ts";
 
 function isDefaultStatusRow(child: Component | undefined): boolean {
 	return (
@@ -113,6 +114,9 @@ export class ExplorationTranscriptContainer extends Container {
 	private denseSearchRuns = new WeakMap<AssistantDensityCard, DenseSearchRun>();
 	private denseTaskBatches = new WeakMap<ToolExecutionComponent, DenseTaskBatch>();
 	private denseProjectRulesRuns = new WeakMap<CustomEntryComponent, DenseProjectRulesRun>();
+	private readonly usageLimitRuns = new WeakMap<UsageLimitNotice, UsageLimitStatus>();
+	private usageLimits: readonly UsageLimitStatus[] = [];
+	private usageLimitTimer: { readonly at: number; readonly handle: ReturnType<typeof setTimeout> } | undefined;
 	private readonly patchDensityProjections = new WeakMap<ToolExecutionComponent, PatchDensityProjection>();
 	private patchDensityGroups = new WeakMap<ToolExecutionComponent, PatchDensityCard>();
 	private densityProjection:
@@ -156,6 +160,7 @@ export class ExplorationTranscriptContainer extends Container {
 			}
 		}
 		if (density === "default") {
+			this.stopUsageLimitCountdown();
 			for (const child of this.children) {
 				if (child instanceof ToolExecutionComponent || isDensityCardSource(child))
 					child.setDensityDetail?.(undefined);
@@ -226,7 +231,31 @@ export class ExplorationTranscriptContainer extends Container {
 
 	override render(width: number): string[] {
 		this.display.children = this.density === "default" ? this.project() : this.projectDensity();
+		if (this.density !== "default" && this.usageLimits.length > 0) this.refreshUsageLimitCountdown();
 		return renderAtFrameRow(this.display, width, claimFrameRow(this));
+	}
+
+	private refreshUsageLimitCountdown(): void {
+		const now = Date.now();
+		let at = Number.POSITIVE_INFINITY;
+		for (const card of this.usageLimits) at = Math.min(at, card.refresh(now));
+		if (at === this.usageLimitTimer?.at) return;
+		this.stopUsageLimitCountdown();
+		if (!Number.isFinite(at)) return;
+		const handle = setTimeout(
+			() => {
+				this.usageLimitTimer = undefined;
+				this.requestRender();
+			},
+			Math.max(1, at - now),
+		);
+		handle.unref();
+		this.usageLimitTimer = { at, handle };
+	}
+
+	stopUsageLimitCountdown(): void {
+		if (this.usageLimitTimer) clearTimeout(this.usageLimitTimer.handle);
+		this.usageLimitTimer = undefined;
 	}
 
 	private projectDensity(): Component[] {
@@ -541,6 +570,44 @@ export class ExplorationTranscriptContainer extends Container {
 				appendRow(child);
 			}
 		};
+		const usageLimits: UsageLimitStatus[] = [];
+		let notices: UsageLimitNotice[] = [];
+		let noticeSpacers: Spacer[] = [];
+		const flushUsageLimits = (): void => {
+			const first = notices[0];
+			if (!first) return;
+			let card = this.usageLimitRuns.get(first);
+			if (!card) {
+				card = new UsageLimitStatus();
+				this.usageLimitRuns.set(first, card);
+			}
+			card.setNotices(notices);
+			usageLimits.push(card);
+			appendRow(card);
+			notices = [];
+		};
+		const appendPart = (child: Component): void => {
+			if (child instanceof UsageLimitNotice) {
+				if (notices.length === 0) {
+					flushReads();
+					flushSearches();
+					flushPatches();
+					flushRuleNotices();
+					flushBash();
+				}
+				notices.push(child);
+				noticeSpacers = [];
+				return;
+			}
+			if (child instanceof Spacer && notices.length > 0) {
+				noticeSpacers.push(child);
+				return;
+			}
+			flushUsageLimits();
+			for (const spacer of noticeSpacers) append(spacer);
+			noticeSpacers = [];
+			append(child);
+		};
 		for (const [index, child] of this.children.entries()) {
 			const next = this.children[index + 1];
 			const nextStatus = next instanceof Spacer ? this.children[index + 2] : next;
@@ -571,11 +638,15 @@ export class ExplorationTranscriptContainer extends Container {
 			if (child instanceof AssistantMessageComponent) {
 				child.setSuppressCompletedThinkingLabel(true);
 				if (!child.hasTranscriptRows) continue;
-				for (const part of child.getDensityChildren(grouped)) append(part);
+				for (const part of child.getDensityChildren(grouped)) appendPart(part);
 			} else {
-				append(child);
+				appendPart(child);
 			}
 		}
+		flushUsageLimits();
+		for (const spacer of noticeSpacers) append(spacer);
+		this.usageLimits = usageLimits;
+		if (usageLimits.length === 0) this.stopUsageLimitCountdown();
 		flushReads();
 		flushSearches();
 		flushPatches();
@@ -735,6 +806,8 @@ export class ExplorationTranscriptContainer extends Container {
 	}
 
 	override clear(): void {
+		this.stopUsageLimitCountdown();
+		this.usageLimits = [];
 		this.display.detachAll();
 		this.pressedDensityRow = undefined;
 		this.groups = new WeakMap();
@@ -744,6 +817,8 @@ export class ExplorationTranscriptContainer extends Container {
 	}
 
 	override detachAll(): void {
+		this.stopUsageLimitCountdown();
+		this.usageLimits = [];
 		this.display.detachAll();
 		this.pressedDensityRow = undefined;
 		this.groups = new WeakMap();
@@ -753,6 +828,8 @@ export class ExplorationTranscriptContainer extends Container {
 	}
 
 	override dispose(): void {
+		this.stopUsageLimitCountdown();
+		this.usageLimits = [];
 		this.display.detachAll();
 		this.display.dispose();
 		this.densityProjection = undefined;

@@ -3,7 +3,7 @@ import { type ToolCardIconOverrides, toolCardIconOverride } from "../../../core/
 import { theme } from "../theme/theme.ts";
 import { TranscriptStatusText } from "./themed-text.ts";
 
-export type NotificationKind = "info" | "warning" | "error" | "tool" | "hot-reload";
+export type NotificationKind = "info" | "resumed" | "warning" | "error" | "tool" | "hot-reload";
 
 type NotificationCardOptions = {
 	readonly heading?: string;
@@ -24,6 +24,8 @@ function statusGlyph(kind: NotificationKind): string {
 			return "›";
 		case "hot-reload":
 			return "Ⅱ";
+		case "resumed":
+			return "▶";
 		default:
 			return assertNever(kind);
 	}
@@ -37,7 +39,7 @@ function notificationHeading(kind: NotificationKind, message: string, heading?: 
 	if (heading !== undefined) return heading;
 	if (kind === "hot-reload") return "hot-reload • deferred";
 	const detail = message.split(/\r?\n/u, 1)[0] ?? message;
-	return `${kind === "info" ? "status" : kind} • ${detail}`;
+	return `${kind === "info" || kind === "resumed" ? "status" : kind} • ${detail}`;
 }
 
 /** A plain transcript notification that becomes a foldable semantic card in dense modes. */
@@ -59,9 +61,12 @@ export class NotificationCard extends TranscriptStatusText implements DensityCar
 			0,
 		);
 		this.kind = kind;
-		this.coalescesDefaultStatus = kind === "info" || kind === "hot-reload";
+		this.coalescesDefaultStatus = kind === "info" || kind === "resumed" || kind === "hot-reload";
 		this.heading = notificationHeading(kind, message, options.heading);
-		this.statusDetail = kind === "info" && options.heading === undefined ? message.split(/\r?\n/u, 1)[0] : undefined;
+		this.statusDetail =
+			(kind === "info" || kind === "resumed") && options.heading === undefined
+				? message.split(/\r?\n/u, 1)[0]
+				: undefined;
 		this.body = options.body ?? message;
 	}
 

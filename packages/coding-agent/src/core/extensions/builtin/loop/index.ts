@@ -169,13 +169,13 @@ export const renderLoopTickEntry: EntryRenderer<LoopTickEntryData> = noticeEntry
 		return {
 			title: folded,
 			why: "Consecutive loop ticks reported no actionable change.",
-			densityCard: { kind: "wake", heading: { details: [folded] }, statusGlyph: "↻" },
+			densityCard: { kind: "wake", heading: { details: [folded] }, statusGlyph: "▶" },
 		};
 	}
 	return {
 		title: `↻ loop tick (${data.mode}) · ${data.delivery}`,
 		why: "A /loop schedule dispatched this tick.",
-		densityCard: { kind: "wake", heading: { details: ["loop tick", data.mode, data.delivery] }, statusGlyph: "↻" },
+		densityCard: { kind: "wake", heading: { details: ["loop tick", data.mode, data.delivery] }, statusGlyph: "▶" },
 	};
 });
 
